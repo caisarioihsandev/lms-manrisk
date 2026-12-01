@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block menu %}admin.pengumuman{% endblock %}
+{% block judul %}Pengumuman{% endblock %}
+{% block subjudul %}Pesan yang tampil di notifikasi karyawan{% endblock %}
+{% block content %}
+{% if edit %}
+<form method="post" class="card" style="max-width:820px">{{ m.csrf() }}<input type="hidden" name="id" value="{{ edit.id or 'baru' }}">
+  <h2>{{ 'Ubah pengumuman' if edit.id else 'Pengumuman baru' }}</h2>
+  <label for="nJudul">Judul</label><input id="nJudul" name="judul" required maxlength="200" value="{{ edit.judul }}" placeholder="mis. Risk Awareness 2027 dibuka 1 Januari">
+  <label for="nIsi">Isi (opsional)</label><textarea id="nIsi" name="isi" style="min-height:90px">{{ edit.isi or '' }}</textarea>
+  <div class="two"><div><label for="nTujuan">Saat diketuk, buka</label><select id="nTujuan" name="tujuan">{% for k, v in TUJUAN.items() %}<option value="{{ k }}" {{ 'selected' if (edit.tujuan or '') == k }}>{{ v[0] }}</option>{% endfor %}</select></div>
+    <div><label for="nPeran">Ditujukan untuk</label><select id="nPeran" name="peran">{% for k, l in [('semua', 'Semua pengguna'), ('peserta', 'Pengguna (karyawan) saja'), ('staf', 'Manajer Risiko & Superadmin saja')] %}<option value="{{ k }}" {{ 'selected' if edit.peran == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="nMulai">Tampil mulai (opsional)</label><input id="nMulai" name="mulai" type="date" value="{{ edit.mulai or '' }}"></div>
+    <div><label for="nSelesai">Tampil sampai (opsional)</label><input id="nSelesai" name="selesai" type="date" value="{{ edit.selesai or '' }}"></div></div>
+  <p class="small mut">Tanpa tanggal, pengumuman langsung tampil dan tidak berakhir. Notifikasi lain (kelas baru, sesi, post-test, buku/video baru, Risk Awareness, sertifikat, masa berlaku password) dibuat otomatis.</p>
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan</button><a class="btn sec" href="{{ url_for('admin.pengumuman') }}">Batal</a></div></form>
+{% endif %}
+<div class="row between"><p class="mut" style="margin:0">{{ rows|length }} pengumuman</p><a class="btn acc" href="{{ url_for('admin.pengumuman', edit='baru') }}">+ Pengumuman baru</a></div>
+<div class="card">
+{% for n in rows %}{% set st = ('Terjadwal', 'run') if n.mulai and hari < n.mulai else ('Berakhir', 'mut') if n.selesai and hari > n.selesai else ('Tampil', 'ok') %}
+<div class="list-item"><div style="flex:1"><b>{{ n.judul }}</b> <span class="tag {{ st[1] }}">{{ st[0] }}</span>
+  <p class="small mut" style="margin:3px 0 0">{{ {'semua': 'Semua pengguna', 'peserta': 'Pengguna', 'staf': 'Staf risiko'}[n.peran or 'semua'] }}{% if n.mulai or n.selesai %} · {{ n.mulai|tgl(false) if n.mulai else '…' }} s.d. {{ n.selesai|tgl(false) if n.selesai else '…' }}{% endif %} · oleh {{ n.oleh }}</p>
+  {% if n.isi %}<p class="small" style="margin:6px 0 0">{{ n.isi }}</p>{% endif %}</div>
+  <div class="row" style="flex-wrap:nowrap"><a class="btn ghost" href="{{ url_for('admin.pengumuman', edit=n.id) }}">Ubah</a>{{ m.tombol_post(url_for('admin.pengumuman_hapus', nid=n.id), 'Hapus', 'dang', 'Hapus pengumuman ini? Pengumuman tidak lagi tampil di notifikasi karyawan.') }}</div></div>
+{% else %}<p class="mut">Belum ada pengumuman.</p>{% endfor %}
+</div>
+{% endblock %}

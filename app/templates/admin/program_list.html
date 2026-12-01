@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block menu %}admin.program_list{% endblock %}
+{% block judul %}Kelola Program{% endblock %}
+{% block subjudul %}Program, soal, jadwal sesi, dan nilai{% endblock %}
+{% block content %}
+<div class="row between"><p class="mut" style="margin:0">{{ program|length }} program</p><a class="btn acc" href="{{ url_for('admin.program_baru') }}">+ Program baru</a></div>
+<div class="card">
+{% for p in program %}
+  <div class="list-item"><div class="row" style="flex-wrap:nowrap"><span class="av" style="border-radius:10px;background:linear-gradient(135deg,{{ COVER[loop.index0 % COVER|length] }})">{{ '%02d' % loop.index }}</span>
+    <div><b>{{ p.judul }}</b> {% if not p.aktif %}<span class="tag mut">Nonaktif</span>{% endif %}
+      <p class="small mut" style="margin:3px 0 0">{{ [p.pakai_pre and 'Pre-test', p.pakai_sesi and ((p.sesi_jenis or 'Sesi') ~ (' ' ~ (p.sesi_mulai|tgl) if p.sesi_mulai else '')), p.pakai_post and 'Post-test']|select|join(' → ') }}</p></div></div>
+    <a class="btn sec" href="{{ url_for('admin.program', pid=p.id) }}">Kelola</a></div>
+{% else %}<p class="mut">Belum ada program.</p>{% endfor %}
+</div>
+{% endblock %}

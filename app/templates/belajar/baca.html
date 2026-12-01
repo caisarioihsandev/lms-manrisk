@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.perpustakaan{% endblock %}
+{% block judul %}Perpustakaan{% endblock %}
+{% block subjudul %}{{ b.judul }}{% endblock %}
+{% block content %}
+<div class="row between"><a class="btn ghost" href="{{ url_for('belajar.perpustakaan') }}">{{ m.ico('back', 16) }} Kembali ke perpustakaan</a>
+  <span class="timer" id="timer" data-buku="{{ b.id }}" data-awal="{{ detik }}" data-url="{{ url_for('belajar.api_baca') }}" data-label="{{ 'Waktu tonton tercatat: ' if b.tipe == 'video' else 'Waktu baca tercatat: ' }}"><i></i><span id="timerTxt">{{ 'Waktu tonton tercatat: ' if b.tipe == 'video' else 'Waktu baca tercatat: ' }}{{ detik|dur }}</span></span></div>
+<article class="card mat"><p class="mut small" style="margin:0 0 6px">{{ b.kategori }}{% if b.penulis %} · {{ b.penulis }}{% endif %}</p><h2 style="margin-bottom:18px">{{ b.judul }}</h2>
+{% if b.tipe == 'pdf' %}
+  {% if b.file_pdf %}<iframe class="pdf" src="{{ url_for('belajar.pdf', bid=b.id) }}" title="{{ b.judul }}"></iframe>
+  {% elif b.drive_id %}<iframe class="pdf" src="https://drive.google.com/file/d/{{ b.drive_id|urlencode }}/preview" title="{{ b.judul }}"></iframe>
+  {% else %}<p class="mut">File PDF belum diatur.</p>{% endif %}
+{% elif b.tipe == 'video' %}
+  {% if b.ringkasan %}<p class="mut" style="margin-top:-8px">{{ b.ringkasan }}</p>{% endif %}
+  {% if video.jenis == 'iframe' %}<div class="vid"><iframe src="{{ video.src }}" title="{{ b.judul }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="small mut" style="margin-top:10px">Sumber: {{ video.sumber }}</p>
+  {% elif video.jenis == 'file' %}<div class="vid"><video src="{{ video.src }}" controls preload="metadata" playsinline></video></div>
+  {% else %}<p>Video ini diputar di situs aslinya.</p>{% if b.tautan.startswith('https://') %}<a class="btn acc" href="{{ b.tautan }}" target="_blank" rel="noopener">{{ m.ico('play', 16) }} Buka video</a>{% endif %}
+  <p class="small mut" style="margin-top:12px">Biarkan halaman ini tetap terbuka selama menonton agar waktu tercatat.</p>{% endif %}
+{% elif b.tipe == 'tautan' %}
+  <p>Dokumen ini tersimpan di luar aplikasi.</p>{% if b.tautan.startswith('https://') %}<a class="btn acc" href="{{ b.tautan }}" target="_blank" rel="noopener">Buka dokumen</a>{% endif %}
+  <p class="small mut" style="margin-top:12px">Biarkan halaman ini tetap terbuka selama membaca agar waktu tercatat.</p>
+{% else %}
+  {%- set ns = namespace(ul=[]) -%}
+  {%- for baris in (b.isi or '').split('\n') -%}{%- set l = baris.strip() -%}
+    {%- if l.startswith('- ') or l.startswith('• ') -%}{%- set ns.ul = ns.ul + [l[2:]] -%}
+    {%- else -%}
+      {%- if ns.ul %}<ul>{% for x in ns.ul %}<li>{{ x }}</li>{% endfor %}</ul>{% set ns.ul = [] %}{% endif -%}
+      {%- if l.startswith('## ') %}<h3 style="margin:22px 0 8px">{{ l[3:] }}</h3>{% elif l %}<p>{{ l }}</p>{% endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- if ns.ul %}<ul>{% for x in ns.ul %}<li>{{ x }}</li>{% endfor %}</ul>{% endif -%}
+{% endif %}
+</article>
+<p class="small mut">Waktu dicatat selama halaman ini terbuka dan Anda aktif (atau video sedang diputar). Pencatatan berhenti sementara jika tidak ada aktivitas 2 menit atau tab ditinggalkan.</p>
+{% endblock %}

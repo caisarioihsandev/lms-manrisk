@@ -1,0 +1,52 @@
+{% extends "layout.html" %}
+{% block menu %}admin.ra{% endblock %}
+{% block judul %}Risk Awareness{% endblock %}
+{% block subjudul %}Periode, pernyataan, dan hasil penilaian tahunan{% endblock %}
+{% block content %}
+{% set c = d.cfg %}
+<div class="row between"><div class="row"><b>Periode aktif: {{ c.periode }}</b>{% if d.terbuka %}<span class="tag ok">Dibuka</span>{% else %}<span class="tag mut">Ditutup</span>{% endif %}</div>
+  {% if tab == 'hasil' %}<form method="get"><select name="periode" aria-label="Periode" style="max-width:200px" data-autosubmit>{% for p in d.periode_list %}<option {{ 'selected' if p == d.periode }}>{{ p }}</option>{% endfor %}</select></form>{% endif %}</div>
+<div class="chips">{% for k, l in [('hasil', 'Hasil'), ('pernyataan', 'Pernyataan'), ('periode', 'Periode & pengaturan')] %}<a class="{{ 'on' if tab == k }}" href="{{ url_for('admin.ra', tab=k) }}">{{ l }}</a>{% endfor %}</div>
+
+{% if tab == 'pernyataan' %}
+{% set dims = pernyataan|map(attribute='dimensi')|unique|list %}
+{% if edit %}
+<form method="post" class="card" action="{{ url_for('admin.ra_pernyataan_simpan') }}">{{ m.csrf() }}<input type="hidden" name="id" value="{{ edit.id }}"><h3>{{ 'Ubah pernyataan' if edit.id else 'Pernyataan baru' }}</h3>
+  <div class="two"><div><label for="rpDim">Dimensi</label><input id="rpDim" name="dimensi" list="rpDimL" required value="{{ edit.dimensi or '' }}"><datalist id="rpDimL">{% for x in dims %}<option value="{{ x }}">{% endfor %}</datalist></div><div><label for="rpUrut">Urutan</label><input id="rpUrut" name="urutan" type="number" value="{{ edit.urutan }}"></div></div>
+  <label for="rpTeks">Pernyataan</label><textarea id="rpTeks" name="teks" required style="min-height:80px">{{ edit.teks or '' }}</textarea>
+  <label class="chk"><input type="checkbox" name="terbalik" {{ 'checked' if edit.terbalik }}>Pernyataan negatif (skor dibalik: setuju berarti kesadaran risiko rendah)</label>
+  <label class="chk"><input type="checkbox" name="aktif" {{ 'checked' if edit.aktif }}>Aktif (ditampilkan ke pengguna)</label>
+  <div class="row" style="margin-top:14px"><button type="submit">Simpan</button><a class="btn sec" href="{{ url_for('admin.ra', tab='pernyataan') }}">Batal</a></div></form>
+{% endif %}
+<div class="row between"><p class="small mut" style="margin:0">{{ pernyataan|selectattr('aktif')|list|length }} pernyataan aktif. Pernyataan contoh perlu ditinjau tim risiko sebelum periode dibuka. Hindari mengubah pernyataan saat periode sedang berjalan agar hasil antarpegawai tetap sebanding.</p><a class="btn acc" href="{{ url_for('admin.ra', tab='pernyataan', baru=1) }}">+ Tambah pernyataan</a></div>
+<div class="card">{% for dm in dims %}<h3 style="margin:0 0 4px">{{ dm }}</h3>
+  {% for p in pernyataan if p.dimensi == dm %}<div class="list-item"><div><p style="margin:0">{{ p.teks }}</p><p class="small mut" style="margin:4px 0 0">{{ 'Skor dibalik' if p.terbalik else 'Skor biasa' }}{{ ' · nonaktif' if not p.aktif }}</p></div>
+    <div class="row" style="flex:none"><a class="btn ghost" href="{{ url_for('admin.ra', tab='pernyataan', edit=p.id) }}">Ubah</a>{{ m.tombol_post(url_for('admin.ra_pernyataan_hapus', rid=p.id), 'Hapus', 'ghost', 'Hapus pernyataan ini?', 'color:var(--bad)') }}</div></div>{% endfor %}
+  <div style="height:14px"></div>{% else %}<p class="mut">Belum ada pernyataan.</p>{% endfor %}</div>
+
+{% elif tab == 'periode' %}
+{% set dis = '' if is_super else 'disabled' %}
+<form method="post" class="card" action="{{ url_for('admin.ra_periode') }}" style="max-width:760px">{{ m.csrf() }}<h3>Periode penilaian</h3>
+  {% if not is_super %}<p class="note">Hanya Superadmin yang dapat membuka atau menutup penilaian.</p>{% endif %}
+  <label class="chk" style="font-weight:600"><input type="checkbox" name="buka" {{ 'checked' if c.buka }} {{ dis }}>Buka penilaian Risk Awareness untuk pengguna</label>
+  <p class="small mut" style="margin:0 0 6px">Saat ditutup, menu Risk Awareness tidak tampil bagi pengguna. Hasil periode sebelumnya tetap tersimpan.</p>
+  <div class="two"><div><label for="rcPer">Nama periode</label><input id="rcPer" name="periode" value="{{ c.periode }}" {{ dis }} placeholder="mis. 2026"></div><div></div>
+    <div><label for="rcMulai">Tanggal mulai (opsional)</label><input id="rcMulai" name="mulai" type="date" value="{{ c.mulai }}" {{ dis }}></div><div><label for="rcSelesai">Tanggal selesai (opsional)</label><input id="rcSelesai" name="selesai" type="date" value="{{ c.selesai }}" {{ dis }}></div>
+    <div><label for="rcTinggi">Skor minimal level Tinggi</label><input id="rcTinggi" name="batas_tinggi" type="number" min="1" max="100" value="{{ c.batas_tinggi }}" {{ dis }}></div><div><label for="rcSedang">Skor minimal level Sedang</label><input id="rcSedang" name="batas_sedang" type="number" min="1" max="100" value="{{ c.batas_sedang }}" {{ dis }}></div></div>
+  <p class="small mut">Skor dihitung dari rata-rata jawaban 1–5 yang diubah ke skala 0–100. Untuk periode tahun berikutnya, ganti nama periode (misalnya 2027) lalu buka penilaian; setiap pengguna bisa mengisi sekali per periode.</p>
+  {% if is_super %}<div class="row" style="margin-top:14px"><button type="submit">Simpan pengaturan</button></div>{% endif %}
+</form>
+
+{% else %}
+{% set n = d.hasil|length %}
+<div class="kpis">{{ m.kpi(n ~ ' / ' ~ d.jumlah_peserta, 'Sudah mengisi') }}{{ m.kpi((n / d.jumlah_peserta * 100)|round|int ~ '%' if d.jumlah_peserta else none, 'Partisipasi') }}{{ m.kpi(d.rata, 'Rata-rata skor') }}{{ m.kpi(d.level.Tinggi, 'Level Tinggi (≥' ~ c.batas_tinggi ~ ')') }}{{ m.kpi(d.level.Sedang, 'Level Sedang') }}{{ m.kpi(d.level.Rendah, 'Level Rendah (<' ~ c.batas_sedang ~ ')') }}</div>
+<div class="g2"><div class="card"><h3>Rata-rata per dimensi</h3>{% if n %}{{ m.bar_dim(d.dim_rata) }}{% else %}<p class="mut">Belum ada jawaban.</p>{% endif %}</div>
+  <div class="card"><h3>Rata-rata per unit kerja</h3><div class="tbl"><table><thead><tr><th>Unit</th><th class="num">Responden</th><th class="num">Rata-rata</th></tr></thead><tbody>{% for u, k, r in d.unit_rata %}<tr><td>{{ u }}</td><td class="num">{{ k }}</td><td class="num">{{ r }}</td></tr>{% else %}<tr><td colspan="3" class="mut">Belum ada.</td></tr>{% endfor %}</tbody></table></div></div></div>
+<div class="card" style="padding:0"><div class="row between" style="padding:16px 20px 0"><h3 style="margin:0">Hasil per karyawan</h3><a class="btn sec" href="{{ url_for('admin.ra', periode=d.periode, format='csv') }}">Ekspor CSV</a></div>
+  <div class="tbl" style="border:0;margin-top:10px"><table class="stack"><thead><tr><th>Nama</th><th>Unit</th><th class="num">Skor</th><th>Level</th><th>Waktu</th><th>Aksi</th></tr></thead><tbody>
+  {% for h in d.hasil %}<tr><td data-l="Nama"><b>{{ h.nama }}</b><br><span class="small mut">NIK {{ h.nik }}</span></td><td data-l="Unit">{{ h.unit }}</td><td class="num" data-l="Skor"><b>{{ h.skor }}</b></td><td data-l="Level">{{ m.lvl_tag(h.level) }}</td><td data-l="Waktu">{{ h.waktu|tgl }}</td>
+    <td data-l="Aksi">{{ m.tombol_post(url_for('admin.ra_reset', nik=h.nik, periode=d.periode), 'Reset', 'ghost', 'Hapus jawaban Risk Awareness ' ~ h.nama ~ ' periode ' ~ d.periode ~ '? Pengguna bisa mengisi ulang.', 'color:var(--bad)') }}</td></tr>
+  {% else %}<tr><td colspan="6" class="mut">Belum ada yang mengisi.</td></tr>{% endfor %}</tbody></table></div></div>
+{% if d.periode == c.periode and d.belum %}<div class="card"><h3>Belum mengisi ({{ d.belum|length }})</h3><p class="small mut" style="margin:0">{% for b in d.belum %}{{ b.nama }}{{ ' · ' ~ b.unit if b.unit }}{{ '; ' if not loop.last }}{% endfor %}</p></div>{% endif %}
+{% endif %}
+{% endblock %}

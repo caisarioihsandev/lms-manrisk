@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.jam_belajar{% endblock %}
+{% block judul %}Jam Belajar Saya{% endblock %}
+{% block subjudul %}Rekap jam pembelajaran per bulan{% endblock %}
+{% block content %}
+<div class="kpis">{{ m.kpi(jam.per_jenis.total|jam ~ ' jam', 'Total jam pembelajaran') }}{% for k, j in JENIS.items() %}{{ m.kpi(jam.per_jenis[k]|dur, j[0]) }}{% endfor %}</div>
+<div class="card"><h3>Jam pembelajaran per bulan</h3>{{ m.tabel_jam(jam.per_bulan) }}</div>
+<div class="card"><h3>Rincian aktivitas</h3>{{ m.tabel_akt(jam.aktivitas) }}</div>
+{% endblock %}

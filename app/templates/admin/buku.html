@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block menu %}admin.buku_list{% endblock %}
+{% block judul %}Kelola Buku{% endblock %}
+{% block subjudul %}{{ 'Ubah buku' if b.id else 'Buku baru' }}{% endblock %}
+{% block content %}
+{% set f = request.form if request.method == 'POST' else none %}
+{% set tp = (f.tipe if f else b.tipe) or 'teks' %}
+<form method="post" class="card" enctype="multipart/form-data">{{ m.csrf() }}<h2>{{ 'Ubah buku' if b.id else 'Buku baru' }}</h2>
+  <label for="bJudul">Judul</label><input id="bJudul" name="judul" required value="{{ f.judul if f else b.judul }}">
+  <div class="two"><div><label for="bKat">Kategori</label><select id="bKat" name="kategori">{% for k in kategori %}<option {{ 'selected' if (f.kategori if f else b.kategori) == k }}>{{ k }}</option>{% endfor %}</select></div>
+    <div><label for="bPen">Penulis / penerbit</label><input id="bPen" name="penulis" value="{{ f.penulis if f else (b.penulis or '') }}"></div></div>
+  <label for="bRing">Ringkasan</label><textarea id="bRing" name="ringkasan" style="min-height:70px">{{ f.ringkasan if f else (b.ringkasan or '') }}</textarea>
+  <label for="bTipe">Format</label><select id="bTipe" name="tipe" data-tipe-buku>{% for v, l in [('teks', 'Teks ditulis di aplikasi'), ('pdf', 'PDF (unggah atau Google Drive)'), ('video', 'Video (YouTube, Google Drive, Vimeo, atau file .mp4)'), ('tautan', 'Tautan ke situs lain')] %}<option value="{{ v }}" {{ 'selected' if tp == v }}>{{ l }}</option>{% endfor %}</select>
+  <div data-tp="teks" {{ '' if tp == 'teks' else 'hidden' }}><label for="bIsi">Isi</label><textarea id="bIsi" name="isi" style="min-height:260px">{{ f.isi if f else (b.isi or '') }}</textarea><p class="small mut">Pisahkan paragraf dengan baris baru. Awali dengan "## " untuk subjudul, "- " untuk butir.</p></div>
+  <div data-tp="pdf" {{ '' if tp == 'pdf' else 'hidden' }}>
+    <label for="bFile">Unggah PDF dari komputer (maks. {{ (config.MAX_CONTENT_LENGTH // 1048576) }} MB)</label><input id="bFile" name="file_pdf" type="file" accept="application/pdf">
+    {% if b.file_pdf %}<p class="small mut">File tersimpan di server. Unggah file baru untuk menggantinya.</p>{% endif %}
+    <label for="bDrive">Atau link / ID file Google Drive</label><input id="bDrive" name="drive_id" value="{{ f.drive_id if f else (b.drive_id or '') }}" placeholder="https://drive.google.com/file/d/…/view">
+    <p class="small mut">File unggahan hanya bisa dibuka pengguna yang sudah masuk. File Google Drive harus dibagikan "Siapa saja yang memiliki link: Pelihat".</p></div>
+  <div data-tp="video" {{ '' if tp == 'video' else 'hidden' }}><label for="bVideo">Tautan video (https)</label><input id="bVideo" name="video" value="{{ f.video if f else (b.tautan if b.tipe == 'video' else '') }}" placeholder="https://www.youtube.com/watch?v=… atau https://drive.google.com/file/d/…/view">
+    <p class="small mut">YouTube, Google Drive, dan Vimeo diputar langsung di aplikasi, begitu juga tautan berakhiran .mp4 atau .webm. Tautan lain dibuka di tab baru. Video Google Drive harus dibagikan "Siapa saja yang memiliki link: Pelihat". Isi Ringkasan untuk deskripsi video.</p></div>
+  <div data-tp="tautan" {{ '' if tp == 'tautan' else 'hidden' }}><label for="bTautan">Tautan (https)</label><input id="bTautan" name="tautan" value="{{ f.tautan if f else (b.tautan if b.tipe != 'video' else '') }}"></div>
+  <div class="two"><div><label for="bUrut">Urutan</label><input id="bUrut" name="urutan" type="number" value="{{ f.urutan if f else b.urutan }}"></div>
+    <div><label class="chk" style="margin-top:42px"><input type="checkbox" name="aktif" {{ 'checked' if (f.aktif if f else b.aktif) }}>Tampilkan di perpustakaan</label></div></div>
+  {% if err %}<p class="err">{{ err }}</p>{% endif %}
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan buku</button><a class="btn sec" href="{{ url_for('admin.buku_list') }}">Batal</a>{% if b.id %}<button type="submit" class="dang" form="fHapusBuku">Hapus</button>{% endif %}</div>
+</form>
+{% if b.id %}<form method="post" id="fHapusBuku" action="{{ url_for('admin.buku_hapus', bid=b.id) }}" data-konfirmasi="Hapus buku ini? Catatan jam baca yang sudah ada tetap tersimpan.">{{ m.csrf() }}</form>{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block menu %}admin.sertifikat_list{% endblock %}
+{% block judul %}Sertifikat{% endblock %}
+{% block subjudul %}Sertifikat yang terbit, pembatalan, dan verifikasi{% endblock %}
+{% block content %}
+{% if not aktif %}<div class="card" style="border-left:4px solid var(--warn)"><b>Penerbitan sertifikat sedang dimatikan.</b><p class="small mut" style="margin:4px 0 0">{% if is_super %}Aktifkan di menu <a href="{{ url_for('admin.pengaturan') }}#sertifikat">Pengaturan</a>, bagian Sertifikat.{% else %}Superadmin dapat mengaktifkannya di menu Pengaturan.{% endif %}</p></div>{% endif %}
+<div class="kpis">{{ m.kpi(semua|rejectattr('batal')|list|length, 'Sertifikat sah') }}{{ m.kpi(semua|selectattr('batal')|list|length, 'Dibatalkan') }}{{ m.kpi(semua|rejectattr('batal')|map(attribute='nik')|unique|list|length, 'Karyawan bersertifikat') }}</div>
+<div class="row between"><form method="get" style="flex:1 1 260px;max-width:360px"><input name="q" placeholder="Cari nomor, nama, NIK, program…" value="{{ q }}" aria-label="Cari sertifikat"></form>
+  <div class="row"><a class="btn sec" href="{{ url_for('belajar.verifikasi') }}" target="_blank" rel="noopener">Cek keaslian</a><a class="btn sec" href="{{ url_for('admin.sertifikat_list', q=q or None, format='csv') }}">Ekspor CSV</a></div></div>
+<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>Nomor</th><th>Nama</th><th>Program</th><th class="num">Nilai</th><th>Terbit</th><th>Status</th><th></th></tr></thead><tbody>
+{% for s in rows %}<tr><td data-l="Nomor"><b>{{ s.no }}</b><br><span class="small mut">{{ s.kode }}</span></td><td data-l="Nama">{{ s.nama }}<br><span class="small mut">{{ s.nik }}{% if s.unit %} · {{ s.unit }}{% endif %}</span></td><td data-l="Program">{{ s.program }}</td><td class="num" data-l="Nilai">{{ s.nilai }}</td><td data-l="Terbit">{{ s.tanggal|tgl(false) }}</td>
+  <td data-l="Status">{% if s.batal %}<span class="tag" style="background:#fdecee;color:var(--bad)">Dibatalkan</span>{% if s.alasan_batal %}<br><span class="small mut">{{ s.alasan_batal }}</span>{% endif %}{% else %}<span class="tag ok">Sah</span>{% endif %}</td>
+  <td><div class="row" style="flex-wrap:nowrap">{% if s.batal %}<form method="post" action="{{ url_for('admin.sertifikat_pulihkan') }}" class="inline" data-konfirmasi="Pulihkan sertifikat {{ s.no }}? Statusnya kembali sah.">{{ m.csrf() }}<input type="hidden" name="no" value="{{ s.no }}"><button type="submit" class="sec">Pulihkan</button></form>
+    {% else %}<a class="btn sec" href="{{ url_for('belajar.sertifikat_pdf', kode=s.kode) }}" target="_blank" rel="noopener">PDF</a><button type="button" class="dang" data-batalsert="{{ s.no }}">Batalkan</button>{% endif %}</div></td></tr>
+{% else %}<tr><td colspan="7" class="mut">Belum ada sertifikat.</td></tr>{% endfor %}</tbody></table></div></div>
+<p class="small mut">Sertifikat terbit otomatis saat post-test mencapai KKM. Bila nilai post-test direset, sertifikatnya ikut dibatalkan dan nomor baru terbit saat peserta lulus lagi. Pembatalan tercatat di Log Audit.</p>
+<template id="tBatal"><div class="overlay"><form class="modal" method="post" action="{{ url_for('admin.sertifikat_batal', q=q or None) }}" style="max-width:480px">{{ m.csrf() }}<input type="hidden" name="no">
+  <h2 style="margin-top:0">Batalkan sertifikat</h2><p class="mut" data-no></p><p class="mut small">Sertifikat yang dibatalkan tidak bisa diunduh, dan halaman verifikasi menampilkan status dibatalkan beserta alasannya.</p>
+  <label for="bsAlasan">Alasan pembatalan</label><input id="bsAlasan" name="alasan" required maxlength="300" placeholder="mis. terbit karena kesalahan data nilai">
+  <div class="row" style="margin-top:18px"><button type="submit" class="dang">Batalkan sertifikat</button><button type="button" class="sec" data-tutuplayer>Tutup</button></div></form></div></template>
+{% endblock %}

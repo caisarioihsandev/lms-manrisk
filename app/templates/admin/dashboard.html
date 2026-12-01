@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block menu %}admin.dashboard{% endblock %}
+{% block judul %}Dashboard{% endblock %}
+{% block subjudul %}Ringkasan pembelajaran seluruh karyawan{% endblock %}
+{% block content %}
+<form method="get" class="row between"><h2>Ringkasan</h2>{{ m.bulan_sel(bulan_list, bulan) }}</form>
+<div class="kpis">
+  {{ m.kpi(peserta|length, 'Pengguna aktif') }}{{ m.kpi(total|jam, 'Total jam pembelajaran') }}
+  {{ m.kpi((total / peserta|length)|jam if peserta else none, 'Rata-rata jam per pengguna') }}
+  {{ m.kpi(peserta|selectattr('total')|list|length, 'Pengguna yang belajar') }}
+  {{ m.kpi(program|selectattr('aktif')|list|length, 'Program aktif') }}{{ m.kpi(n_buku, 'Buku') }}
+</div>
+<div class="card"><h3>Komposisi jam pembelajaran</h3>{{ m.seg(jenis, total) }}
+  <div class="legend">{% for k, j in JENIS.items() %}<span><i style="background:{{ j[1] }}"></i>{{ j[0] }} {{ jenis[k]|jam }} jam</span>{% endfor %}</div></div>
+<div class="card"><h3>Program (semua periode)</h3><div class="tbl"><table class="stack"><thead><tr><th>Program</th><th class="num">Pre</th><th class="num">Hadir</th><th class="num">Post</th><th class="num">Rata pre</th><th class="num">Rata post</th><th class="num">Lulus KKM</th></tr></thead><tbody>
+{% for p in program %}<tr class="click" data-href="{{ url_for('admin.program', pid=p.id) }}"><td data-l="Program"><a class="rowlink" href="{{ url_for('admin.program', pid=p.id) }}">{{ p.judul }}</a></td><td class="num" data-l="Pre">{{ p.n_pre }}</td><td class="num" data-l="Hadir">{{ p.n_hadir }}</td><td class="num" data-l="Post">{{ p.n_post }}</td><td class="num" data-l="Rata pre">{{ '–' if p.avg_pre is none else p.avg_pre }}</td><td class="num" data-l="Rata post">{{ '–' if p.avg_post is none else p.avg_post }}</td><td class="num" data-l="Lulus KKM">{{ '–' if p.lulus is none else p.lulus ~ '%' }}</td></tr>
+{% else %}<tr><td colspan="7" class="mut">Belum ada program.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><h3>Jam pembelajaran per unit kerja</h3><div class="tbl"><table class="stack"><thead><tr><th>Unit kerja</th><th class="num">Pengguna</th><th class="num">Total jam</th><th class="num">Rata-rata jam</th></tr></thead><tbody>
+{% for u, x in unit %}<tr><td data-l="Unit">{{ u }}</td><td class="num" data-l="Pengguna">{{ x[0] }}</td><td class="num" data-l="Total jam">{{ x[1]|jam }}</td><td class="num" data-l="Rata-rata">{{ (x[1] / x[0])|jam }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">Belum ada pengguna.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

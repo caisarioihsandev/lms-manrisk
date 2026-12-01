@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.beranda{% endblock %}
+{% block tanpajudul %}1{% endblock %}
+{% block judul %}Beranda{% endblock %}
+{% block subjudul %}Ringkasan aktivitas belajar Anda{% endblock %}
+{% block content %}
+{% set pj = jam.per_jenis %}
+<section class="hero">{{ m.deco() }}
+  <div class="htop"><span class="hdate">{{ tanggal_hari_ini }}</span>{{ m.bel('dihero') }}</div>
+  <p class="sub" style="margin:0">{{ salam }},</p><h1>{{ g.user.nama }}</h1>
+  <div class="bigh"><b>{{ pj.total|jam }}</b><span>jam pembelajaran</span></div>
+  {{ m.seg(pj, pj.total) }}
+  <div class="legend">{% for k, j in JENIS.items() %}<span><i style="background:{{ j[1] }}"></i>{{ j[0] }} {{ pj[k]|dur }}</span>{% endfor %}</div>
+  <div class="stats">
+    <div class="stat"><b>{{ (bulan.total or 0)|dur }}</b><span>Bulan ini</span></div>
+    <div class="stat"><b>{{ tahun|jam }}{% if cfgp.target_jam %} / {{ cfgp.target_jam|int }}{% endif %} jam</b><span>Tahun {{ thn }}{% if cfgp.target_jam %} dari target{% endif %}</span></div>
+    <div class="stat"><b>{{ selesai }} / {{ ps|length }}</b><span>Program selesai</span></div>
+  </div>
+</section>
+{% if ra.buka and not ra.hasil %}
+<div class="card row between" style="border-left:4px solid var(--gold)"><div><h3 style="margin:0">Penilaian Risk Awareness {{ ra.periode }} dibuka</h3><p class="mut small" style="margin:4px 0 0">Isi kuesioner tahunan kesadaran risiko{% if ra.selesai %} paling lambat {{ ra.selesai|tgl(false) }}{% endif %}.</p></div><a class="btn acc" href="{{ url_for('belajar.risk_awareness') }}">Isi sekarang</a></div>
+{% endif %}
+<div class="doors">
+  <a class="door" href="{{ url_for('belajar.perpustakaan') }}"><span class="ico">{{ m.ico('book') }}</span><span><h3>Perpustakaan</h3><p>Buku, pedoman, dan video manajemen risiko, audit, serta kepatuhan. Waktu baca dan tonton tercatat otomatis.</p></span></a>
+  <a class="door" href="{{ url_for('belajar.learning') }}"><span class="ico">{{ m.ico('cap') }}</span><span><h3>Learning Risiko</h3><p>Ikuti pre-test, sesi Zoom, dan post-test. Nilai langsung tampil setelah dikerjakan.</p></span></a>
+</div>
+<div class="g2">
+  <div class="card"><h3>Jadwal sesi terdekat</h3>
+    {% for p in akan %}<div class="list-item"><div><b>{{ p.judul }}</b><p class="small mut" style="margin:2px 0 0">{{ p.sesi_jenis or 'Zoom' }} · {{ p.sesi_mulai|tgl }} · {{ p.sesi_durasi_menit }} menit</p></div><a class="btn sec" href="{{ url_for('belajar.program', pid=p.id) }}">Buka</a></div>
+    {% else %}<p class="mut">Belum ada sesi terjadwal.</p>{% endfor %}</div>
+  <div class="card"><h3>Lanjutkan pembelajaran</h3>
+    {% for p in lanjut %}{% set s = st[p.id] %}<div class="list-item"><div style="flex:1"><b>{{ p.judul }}</b><div class="prog" style="margin-top:8px;max-width:280px"><i style="width:{{ s.pct }}%"></i></div></div><a class="btn {{ 'acc' if s.sel else '' }}" href="{{ url_for('belajar.program', pid=p.id) }}">{{ 'Lanjutkan' if s.sel else 'Mulai' }}</a></div>
+    {% else %}<p class="mut">Semua program aktif sudah selesai.</p>{% endfor %}</div>
+</div>
+{% endblock %}

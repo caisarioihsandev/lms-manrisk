@@ -1,0 +1,11 @@
+{% extends "base.html" if paksa else "layout.html" %}
+{% import "partials/macros.html" as m with context %}
+{% block judul %}Ganti Password{% endblock %}
+{% block subjudul %}Keamanan akun Anda{% endblock %}
+{% block menu %}{% endblock %}
+
+{% block body %}
+{% if paksa %}<div class="boot" style="padding:20px"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="" style="width:220px;margin-bottom:10px">{% include "auth/_ganti_form.html" %}</div>
+{% else %}{{ super() }}{% endif %}
+{% endblock %}
+{% block content %}{% include "auth/_ganti_form.html" %}{% endblock %}

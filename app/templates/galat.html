@@ -1,0 +1,5 @@
+{% extends "layout.html" if g.user else "base.html" %}
+{% block judul %}{{ judul }}{% endblock %}
+{% block subjudul %}Kode {{ kode }}{% endblock %}
+{% block content %}<div class="card"><h2>{{ judul }}</h2><p class="mut">{{ pesan }}</p><a class="btn" href="{{ url_for('belajar.beranda') }}">Ke beranda</a></div>{% endblock %}
+{% block body %}{% if g.user %}{{ super() }}{% else %}<div class="boot" style="padding:20px"><div class="card" style="max-width:460px"><h2>{{ judul }}</h2><p class="mut">{{ pesan }}</p><a class="btn" href="{{ url_for('auth.masuk') }}">Ke halaman masuk</a></div></div>{% endif %}{% endblock %}

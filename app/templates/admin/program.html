@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block menu %}admin.program_list{% endblock %}
+{% block judul %}Kelola Program{% endblock %}
+{% block subjudul %}{{ 'Program baru' if baru else p.judul }}{% endblock %}
+{% block content %}
+<div><a class="btn ghost" href="{{ url_for('admin.program_list') }}">{{ m.ico('back', 16) }} Semua program</a></div>
+<h2>{{ 'Program baru' if baru else p.judul }}</h2>
+{% if not baru %}<div class="chips">{% for k, l in [('hasil', 'Peserta & nilai'), ('soal', 'Soal'), ('atur', 'Pengaturan')] %}<a class="{{ 'on' if tab == k }}" href="{{ url_for('admin.program', pid=p.id, tab=k) }}">{{ l }}</a>{% endfor %}</div>{% endif %}
+
+{% if tab == 'atur' %}
+<form method="post" class="card" action="{{ url_for('admin.program_baru') if baru else url_for('admin.program', pid=p.id) }}">{{ m.csrf() }}
+  <label for="pJudul">Judul program</label><input id="pJudul" name="judul" required value="{{ p.judul }}">
+  <label for="pDesk">Deskripsi</label><textarea id="pDesk" name="deskripsi" style="min-height:70px">{{ p.deskripsi or '' }}</textarea>
+  <div class="two"><div><label for="pKkm">KKM</label><input id="pKkm" name="kkm" type="number" min="0" max="100" value="{{ p.kkm }}"></div><div><label for="pUrut">Urutan tampil</label><input id="pUrut" name="urutan" type="number" value="{{ p.urutan }}"></div></div>
+  <h3 style="margin-top:24px">Tahapan</h3>
+  {% for k, l in [('pakai_pre', 'Pakai pre-test'), ('pakai_sesi', 'Pakai sesi Zoom / kegiatan'), ('pakai_post', 'Pakai post-test'), ('post_setelah_sesi', 'Post-test terbuka setelah kehadiran sesi tercatat'), ('post_dibuka', 'Post-test dibuka'), ('aktif', 'Program aktif (terlihat pengguna)')] %}
+  <label class="chk"><input type="checkbox" name="{{ k }}" {{ 'checked' if p[k] }}>{{ l }}</label>{% endfor %}
+  <h3 style="margin-top:24px">Sesi</h3>
+  <div class="two"><div><label for="sJenis">Jenis sesi</label><select id="sJenis" name="sesi_jenis">{% for j in ['Zoom', 'Microsoft Teams', 'Google Meet', 'Tatap muka', 'Webinar'] %}<option {{ 'selected' if p.sesi_jenis == j }}>{{ j }}</option>{% endfor %}</select></div>
+    <div><label for="sMulai">Mulai</label><input id="sMulai" name="sesi_mulai" type="datetime-local" value="{{ p.sesi_mulai or '' }}"></div>
+    <div><label for="sDur">Durasi (menit, masuk jam pembelajaran)</label><input id="sDur" name="sesi_durasi_menit" type="number" min="0" value="{{ p.sesi_durasi_menit or 0 }}"></div>
+    <div><label for="sKode">Kode kehadiran</label><input id="sKode" name="kode_hadir" value="{{ p.kode_hadir or '' }}" placeholder="mis. RISIKO26"></div></div>
+  <label for="sLink">Tautan Zoom / meeting (https)</label><input id="sLink" name="sesi_link" value="{{ p.sesi_link or '' }}" placeholder="https://…">
+  <label for="sLok">Lokasi atau catatan</label><input id="sLok" name="sesi_lokasi" value="{{ p.sesi_lokasi or '' }}">
+  <p class="small mut">Pengguna memasukkan kode kehadiran saat sesi; durasi sesi otomatis masuk ke jam pembelajaran. Kosongkan kode bila kehadiran ditandai manual.</p>
+  {% if err %}<p class="err">{{ err }}</p>{% endif %}
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan program</button>{% if not baru %}<button type="submit" class="dang" form="fHapusProg">Hapus program</button>{% endif %}</div>
+</form>
+{% if not baru %}<form method="post" id="fHapusProg" action="{{ url_for('admin.program_hapus', pid=p.id) }}" data-konfirmasi="Hapus program &quot;{{ p.judul }}&quot; beserta seluruh soalnya?">{{ m.csrf() }}</form>{% endif %}
+
+{% elif tab == 'soal' %}
+{% set lab = {'keduanya': 'Pre & post', 'pre': 'Pre saja', 'post': 'Post saja'} %}
+<div class="row between"><p class="mut" style="margin:0">{{ soal|length }} soal · urutan pilihan jawaban diacak untuk tiap pengguna</p>
+  <div class="row">{% if ai_aktif %}<a class="btn sec" href="{{ url_for('admin.soal_ai', pid=p.id) }}">✦ Buat dengan AI</a>{% endif %}<a class="btn acc" href="{{ url_for('admin.soal', pid=p.id, qid='baru') }}">+ Tambah soal</a></div></div>
+{% if not ai_aktif %}<p class="small mut" style="margin:0">Pembuat soal AI belum aktif. {{ 'Isi kunci API di menu Pengaturan.' if is_super else 'Minta Superadmin mengisi kunci API di menu Pengaturan.' }}</p>{% endif %}
+<div class="card">
+{% for q in soal %}
+  <div class="list-item" style="align-items:flex-start"><div><p style="margin:0 0 6px"><b>{{ loop.index }}.</b> {{ q.teks }}</p>
+    <p class="small mut" style="margin:0">{% for o in q.opsi() %}<span class="{{ 'ok' if q.kunci() == loop.index0 }}">{{ loop.index0|huruf }}. {{ o }}</span>{{ ' · ' if not loop.last }}{% endfor %}</p>
+    <span class="tag" style="margin-top:8px">{{ lab.get(q.tes, lab.keduanya) }}</span></div>
+    <div class="row" style="flex:none"><a class="btn ghost" href="{{ url_for('admin.soal', pid=p.id, qid=q.id) }}">Ubah</a>{{ m.tombol_post(url_for('admin.soal_hapus', pid=p.id, qid=q.id), 'Hapus', 'ghost', 'Hapus soal ini?', 'color:var(--bad)') }}</div></div>
+{% else %}<p class="mut">Belum ada soal.</p>{% endfor %}
+</div>
+
+{% else %}
+<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>Nama</th><th>Unit</th><th class="num">Pre</th><th>Kehadiran</th><th class="num">Post</th><th class="num">Selisih</th><th>Aksi</th></tr></thead><tbody>
+{% for x in hasil %}<tr><td data-l="Nama"><b>{{ x.nama }}</b><br><span class="small mut">NIK {{ x.nik }}</span></td><td data-l="Unit">{{ x.unit }}</td><td class="num" data-l="Pre">{{ '–' if x.pre is none else x.pre }}</td>
+  <td data-l="Kehadiran">{% if x.hadir %}<span class="tag ok">Hadir · {{ 'manual' if x.hadir.cara == 'admin' else 'kode' }}</span>{% elif p.pakai_sesi %}<span class="tag mut">Belum</span>{% else %}–{% endif %}</td>
+  <td class="num" data-l="Post">{% if x.post is none %}–{% else %}<b class="{{ 'ok' if x.post >= kkm else 'bad' }}">{{ x.post }}</b>{% endif %}</td>
+  <td class="num" data-l="Selisih">{% if x.pre is not none and x.post is not none %}{{ '+' if x.post > x.pre }}{{ x.post - x.pre }}{% else %}–{% endif %}</td>
+  <td data-l="Aksi"><div class="row" style="gap:2px">
+    {% if p.pakai_sesi and not x.hadir %}{{ m.tombol_post(url_for('admin.tandai', pid=p.id, nik=x.nik), 'Tandai hadir', 'ghost', 'Tandai ' ~ x.nama ~ ' hadir? Durasi sesi masuk ke jam pembelajarannya.') }}{% endif %}
+    {% if x.pre is not none or x.post is not none %}<a class="btn ghost" href="{{ url_for('admin.jawaban', pid=p.id, nik=x.nik) }}">Jawaban</a>{% endif %}
+    {% if x.pre is not none %}{{ m.tombol_post(url_for('admin.reset_tes', pid=p.id, nik=x.nik, jenis='pre'), 'Reset pre', 'ghost', 'Reset nilai pre-test ' ~ x.nama ~ '? Pengguna bisa mengerjakan ulang.', 'color:var(--bad)') }}{% endif %}
+    {% if x.post is not none %}{{ m.tombol_post(url_for('admin.reset_tes', pid=p.id, nik=x.nik, jenis='post'), 'Reset post', 'ghost', 'Reset nilai post-test ' ~ x.nama ~ '? Pengguna bisa mengerjakan ulang.', 'color:var(--bad)') }}{% endif %}
+  </div></td></tr>
+{% else %}<tr><td colspan="7" class="mut">Belum ada pengguna.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

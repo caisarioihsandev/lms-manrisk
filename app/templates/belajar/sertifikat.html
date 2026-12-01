@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.sertifikat_saya{% endblock %}
+{% block judul %}Sertifikat Saya{% endblock %}
+{% block subjudul %}Sertifikat program yang sudah Anda selesaikan{% endblock %}
+{% block content %}
+<section class="hero">{{ m.deco() }}<h1>Sertifikat Saya</h1>
+  <p class="sub">Sertifikat terbit otomatis setelah nilai post-test Anda mencapai KKM. Setiap sertifikat memiliki nomor dan kode verifikasi yang bisa dicek keasliannya oleh siapa saja.</p>
+  <div class="stats"><div class="stat"><b>{{ aktif|length }}</b><span>Sertifikat</span></div><div class="stat"><b>{{ n_post }}</b><span>Program dengan post-test</span></div></div></section>
+{% macro kartu(s) -%}
+<article class="card sert {{ 'batal' if s.batal }}"><div class="row between" style="align-items:flex-start"><span class="sico">{{ m.ico('award', 26) }}</span>{% if s.batal %}<span class="tag" style="background:#fdecee;color:var(--bad)">Dibatalkan</span>{% else %}<span class="tag ok">Sah</span>{% endif %}</div>
+  <h3 style="margin:14px 0 4px">{{ s.program }}</h3><p class="small mut" style="margin:0">{{ s.no }}</p>
+  <div class="smeta"><span><small>Tanggal terbit</small><b>{{ s.tanggal|tgl(false) }}</b></span><span><small>Nilai post-test</small><b>{{ s.nilai }}</b></span><span><small>Kode verifikasi</small><b>{{ s.kode }}</b></span></div>
+  {% if s.batal %}<p class="small mut" style="margin:12px 0 0">{{ s.alasan_batal or 'Sertifikat tidak berlaku.' }}</p>
+  {% else %}<div class="row" style="margin-top:14px"><a class="btn acc" style="flex:1" href="{{ url_for('belajar.sertifikat_pdf', kode=s.kode) }}" target="_blank" rel="noopener">Lihat PDF</a><a class="btn sec" href="{{ url_for('belajar.sertifikat_pdf', kode=s.kode, unduh=1) }}">Unduh</a></div>{% endif %}</article>
+{%- endmacro %}
+{% if aktif %}<div class="sgrid">{% for s in aktif %}{{ kartu(s) }}{% endfor %}</div>
+{% else %}<div class="card"><p class="mut" style="margin:0">Belum ada sertifikat. Selesaikan program di Learning Risiko dan capai KKM pada post-test untuk mendapatkannya.</p><a class="btn sec" href="{{ url_for('belajar.learning') }}" style="margin-top:14px">Buka Learning Risiko</a></div>{% endif %}
+{% if batal %}<h3 style="margin:8px 0 0">Tidak berlaku</h3><div class="sgrid">{% for s in batal %}{{ kartu(s) }}{% endfor %}</div>{% endif %}
+<p class="small mut">PDF dibuat saat pertama kali dibuka, jadi pembukaan pertama butuh beberapa detik.</p>
+{% endblock %}

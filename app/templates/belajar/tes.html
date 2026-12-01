@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.learning{% endblock %}
+{% block judul %}{{ 'Pre-test' if jenis == 'pre' else 'Post-test' }}{% endblock %}
+{% block subjudul %}{{ p.judul }}{% endblock %}
+{% block content %}
+<form method="post" class="card" id="fTes" style="max-width:860px" data-draf="tes-{{ g.user.nik }}-{{ p.id }}-{{ jenis }}" data-konfirmasi="Kirim jawaban? Jawaban tidak bisa diubah setelah dikirim." data-konfirmasi-kosong="Masih ada soal yang belum dijawab. Tetap kirim?">{{ m.csrf() }}
+  <div class="row between"><div><p class="mut small" style="margin:0">{{ 'Pre-test' if jenis == 'pre' else 'Post-test' }}</p><h2>{{ p.judul }}</h2></div><span class="tag run" id="nTerjawab">0 dari {{ qs|length }} terjawab</span></div>
+  <div class="prog" style="margin-top:14px"><i id="progTes" style="width:0%"></i></div>
+  <div class="pills">{% for q in qs %}<button type="button" data-ke="{{ loop.index0 }}" aria-label="Soal {{ loop.index }}">{{ loop.index }}</button>{% endfor %}</div>
+  {% for q in qs %}
+  <fieldset class="tq" data-i="{{ loop.index0 }}" {% if not loop.first %}hidden{% endif %} style="border:0;padding:0;margin:0">
+    <legend class="mut small" style="padding:0">Soal {{ loop.index }}</legend><p class="q">{{ q.teks }}</p>
+    {% set qi = loop.index0 %}{% for o in q.opsi %}<label class="opt"><input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}"><span><b>{{ loop.index0|huruf }}.</b> {{ o }}</span></label>{% endfor %}
+  </fieldset>
+  {% endfor %}
+  <div class="row between" style="margin-top:18px">
+    <div class="row"><button type="button" class="sec" data-geser="-1">Sebelumnya</button><button type="button" class="sec" data-geser="1">Berikutnya</button></div>
+    <div class="row"><a class="btn ghost" href="{{ url_for('belajar.program', pid=p.id) }}">Simpan draf & keluar</a><button type="submit" class="acc">Kirim jawaban</button></div>
+  </div>
+  <p class="small mut" style="margin-top:14px">Jawaban tersimpan sementara di perangkat ini. Waktu pengerjaan dihitung sejak tes dibuka dan masuk ke jam pembelajaran (maksimal 3 jam).</p>
+</form>
+{% endblock %}

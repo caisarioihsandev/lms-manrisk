@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.learning{% endblock %}
+{% block judul %}Learning Risiko{% endblock %}
+{% block subjudul %}Program pre-test, sesi Zoom, dan post-test{% endblock %}
+{% block content %}
+<section class="hero">{{ m.deco() }}<h1>Kuasai manajemen risiko, langkah demi langkah</h1>
+  <p class="sub">Tingkatkan pemahaman manajemen risiko melalui program bertahap: ukur pemahaman awal, ikuti sesi bersama Manajemen Risiko, lalu buktikan peningkatannya.</p>
+  <div class="stats">
+    <div class="stat"><b>{{ ps|length }}</b><span>Program tersedia</span></div>
+    <div class="stat"><b>{{ st.values()|selectattr('sel')|rejectattr('selesai')|list|length }}</b><span>Sedang berjalan</span></div>
+    <div class="stat"><b>{{ st.values()|selectattr('selesai')|list|length }}</b><span>Selesai</span></div>
+    <div class="stat"><b>{{ '–' if rata is none else rata }}</b><span>Rata-rata nilai post-test</span></div>
+  </div>
+</section>
+<div class="chips">{% for k, l in [('semua', 'Semua'), ('berjalan', 'Sedang berjalan'), ('belum', 'Belum mulai'), ('selesai', 'Selesai')] %}<a class="{{ 'on' if f == k }}" href="{{ url_for('belajar.learning', f=k) }}">{{ l }}</a>{% endfor %}</div>
+<div class="pgrid">
+{% for p in tampil %}{% set s = st[p.id] %}{% set i = ps.index(p) %}
+  <article class="pcard"><div class="cover" style="background:linear-gradient(135deg,{{ COVER[i % COVER|length] }})">{{ m.chev() }}<span class="num">Program {{ '%02d' % (i + 1) }}</span><span class="tag {{ s.label[1] }}">{{ s.label[0] }}</span></div>
+    <div class="body"><h3>{{ p.judul }}</h3>{% if p.deskripsi %}<p class="desc">{{ p.deskripsi }}</p>{% endif %}
+      {% if p.pakai_sesi %}<div class="meta"><span class="tag">{{ m.ico('video', 13) }} {{ p.sesi_jenis or 'Sesi' }}{{ ' · ' ~ (p.sesi_mulai|tgl) if p.sesi_mulai else ' · jadwal menyusul' }}</span></div>{% endif %}
+      <div class="steps">{% if p.pakai_pre %}<span class="{{ 'd' if 'pre' in s.pr }}">{{ '✓ ' if 'pre' in s.pr }}Pre-test</span>{% endif %}{% if p.pakai_sesi %}<span class="{{ 'd' if 'hadir' in s.pr }}">{{ '✓ ' if 'hadir' in s.pr }}{{ p.sesi_jenis or 'Sesi' }}</span>{% endif %}{% if p.pakai_post %}<span class="{{ 'd' if 'post' in s.pr }}">{{ '✓ ' if 'post' in s.pr }}Post-test</span>{% endif %}</div>
+      <div class="foot"><div class="pct"><span>Progres</span><span>{{ s.pct }}%</span></div><div class="prog"><i style="width:{{ s.pct }}%"></i></div>
+        <a class="btn {{ 'sec' if s.selesai else 'acc' if s.sel else '' }}" href="{{ url_for('belajar.program', pid=p.id) }}">{{ 'Lihat hasil' if s.selesai else 'Lanjutkan' if s.sel else 'Mulai program' }}</a></div></div>
+  </article>
+{% else %}<p class="mut">Tidak ada program pada kategori ini.</p>{% endfor %}
+</div>
+{% endblock %}

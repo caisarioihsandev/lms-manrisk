@@ -1,0 +1,46 @@
+{% extends "layout.html" %}
+{% block menu %}admin.pengaturan{% endblock %}
+{% block judul %}Pengaturan{% endblock %}
+{% block subjudul %}Pengaturan aplikasi{% endblock %}
+{% block content %}
+<form method="post" class="card" style="max-width:760px">{{ m.csrf() }}<h2>Pengaturan aplikasi</h2>
+  <label for="cJudul">Nama aplikasi</label><input id="cJudul" name="judul" value="{{ c.judul }}">
+  <label for="cDesk">Deskripsi singkat</label><textarea id="cDesk" name="deskripsi" style="min-height:70px">{{ c.deskripsi }}</textarea>
+  <div class="two"><div><label for="cKkm">KKM bawaan program baru</label><input id="cKkm" name="kkm" type="number" min="0" max="100" value="{{ c.kkm }}"></div><div><label for="cTarget">Target jam belajar per tahun (opsional)</label><input id="cTarget" name="target_jam" type="number" min="0" value="{{ c.target_jam }}"></div></div>
+  <label for="cJab">Tingkat jabatan (pisahkan dengan koma)</label><input id="cJab" name="jabatan" value="{{ c.jabatan }}">
+  <label for="cKat">Kategori buku (pisahkan dengan koma)</label><input id="cKat" name="kategori" value="{{ c.kategori }}">
+  <h3 style="margin-top:26px">Keamanan</h3>
+  <div class="two"><div><label for="cMasa">Masa berlaku password (hari)</label><input id="cMasa" name="masa_password_hari" type="number" min="0" max="730" value="{{ c.masa_password_hari }}"></div>
+    <div><label for="cAwal">Batas pemakaian password awal (hari)</label><input id="cAwal" name="pw_awal_hari" type="number" min="1" max="90" value="{{ c.pw_awal_hari }}"></div>
+    <div><label for="cSesi">Durasi sesi Manajer Risiko & Superadmin (menit)</label><input id="cSesi" name="sesi_staf_menit" type="number" min="15" max="360" value="{{ c.sesi_staf_menit }}"></div></div>
+  <p class="small mut">Masa berlaku 0 berarti password tidak pernah kedaluwarsa. Password awal yang tidak dipakai melewati batas hari akan dihapus, dan pengguna perlu direset. Sesi pengguna biasa tetap 6 jam sejak aktivitas terakhir.</p>
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan pengaturan</button></div>
+</form>
+
+<form method="post" class="card" id="sertifikat" action="{{ url_for('admin.pengaturan_sertifikat') }}" enctype="multipart/form-data" style="max-width:760px">{{ m.csrf() }}<h2>Sertifikat</h2>
+  <label class="chk"><input type="checkbox" name="sert_aktif" {{ 'checked' if c.sert_aktif == 'TRUE' }}>Terbitkan sertifikat otomatis saat post-test mencapai KKM</label>
+  <div class="two"><div><label for="sPrefix">Awalan nomor</label><input id="sPrefix" name="sert_prefix" maxlength="40" required value="{{ c.sert_prefix }}"></div>
+    <div><label for="sKota">Kota penerbitan</label><input id="sKota" name="sert_kota" value="{{ c.sert_kota }}" placeholder="Jakarta"></div>
+    <div><label for="sTtdNama">Nama penandatangan</label><input id="sTtdNama" name="sert_ttd_nama" value="{{ c.sert_ttd_nama }}" placeholder="Kosongkan bila tanpa tanda tangan"></div>
+    <div><label for="sTtdJab">Jabatan penandatangan</label><input id="sTtdJab" name="sert_ttd_jabatan" value="{{ c.sert_ttd_jabatan }}" placeholder="mis. Kepala Divisi Manajemen Risiko"></div></div>
+  <p class="small mut" style="margin:8px 0 0">Contoh nomor: {{ c.sert_prefix }}/{{ tanggal_hari_ini[-4:] }}/0001. Nomor urut dimulai lagi dari 0001 setiap tahun.</p>
+  <label for="sUrl">Alamat halaman verifikasi (opsional)</label><input id="sUrl" name="sert_url" value="{{ c.sert_url }}" placeholder="Kosongkan untuk memakai alamat aplikasi ini, misalnya https://lms.perindo.co.id/verifikasi">
+  <p class="small mut" style="margin:6px 0 0">QR di sertifikat mengarah ke alamat ini ditambah ?v=KODE. Bila kosong, dipakai alamat domain tempat aplikasi diakses.</p>
+  <label for="sTtd">Gambar tanda tangan (opsional, PNG/JPG maks. 1 MB)</label><input id="sTtd" name="ttd" type="file" accept="image/png,image/jpeg">
+  {% if c.sert_ttd_file %}<label class="chk"><input type="checkbox" name="hapus_ttd">Hapus gambar tanda tangan yang tersimpan</label>{% endif %}
+  <p class="small mut">Gambar tanda tangan disimpan di folder server dan hanya dipakai saat membuat PDF. Mengubah pengaturan ini membuat PDF sertifikat dibuat ulang saat dibuka berikutnya; nomor dan kode tidak berubah.</p>
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan pengaturan sertifikat</button></div>
+</form>
+
+{% set p = prov if prov in ('gemini', 'claude') else ai.penyedia %}{% set info = ai[p] %}
+{% set nama = {'gemini': 'Google Gemini', 'claude': 'Claude (Anthropic)'} %}
+<form method="post" class="card" action="{{ url_for('admin.pengaturan_ai') }}" style="max-width:760px">{{ m.csrf() }}<h2>Pembuat soal AI</h2>
+  <p class="small mut" style="margin:6px 0 0">Kunci disimpan di database server dan tidak pernah dikirim ke browser pengguna.</p>
+  <p style="margin:14px 0 0">Status: {% if ai.aktif %}<span class="tag ok">Aktif</span> <span class="small mut">memakai {{ nama[ai.penyedia] }}</span>{% else %}<span class="tag mut">Belum aktif</span>{% endif %}</p>
+  <label for="aiProv">Penyedia AI</label><select id="aiProv" name="penyedia" data-ganti-prov>{% for k in ['gemini', 'claude'] %}<option value="{{ k }}" {{ 'selected' if p == k }}>{{ nama[k] }}{{ ' · kunci tersimpan' if ai[k].ada }}</option>{% endfor %}</select>
+  <p class="small mut" style="margin:8px 0 0">{{ 'Buat kunci di platform.claude.com (menu API Keys) dan pastikan akun sudah punya saldo kredit, karena API Claude berbayar per pemakaian.' if p == 'claude' else 'Buat kunci di aistudio.google.com (menu Get API key). Tersedia kuota gratis dengan batas harian.' }}</p>
+  <label for="aiKunci">{{ 'Ganti kunci API (kosongkan bila tidak diganti) · tersimpan …' ~ info.akhiran if info.ada else 'Kunci API ' ~ nama[p] }}</label>{{ m.pw('kunci', 'aiKunci', 'autocomplete="off" spellcheck="false"') }}
+  <label for="aiModel">Model (opsional)</label><input id="aiModel" name="model" value="{{ info.model }}" placeholder="{{ 'Kosongkan untuk memakai ' ~ ai.claude_bawaan if p == 'claude' else 'Kosongkan agar dipilih otomatis (Gemini Flash terbaru)' }}">
+  <div class="row" style="margin-top:18px"><button type="submit" name="aksi" value="simpan">{{ 'Simpan & pakai ' ~ nama[p] if info.ada else 'Simpan & uji kunci' }}</button>{% if info.ada %}<button type="submit" class="dang" name="aksi" value="hapus" formnovalidate>Hapus kunci ini</button>{% endif %}</div>
+</form>
+{% endblock %}

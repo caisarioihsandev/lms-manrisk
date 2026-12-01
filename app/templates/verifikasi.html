@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as m with context %}
+{% block title %}Verifikasi Sertifikat{% endblock %}
+{% block body %}
+<div class="login">
+  <section class="lp">{{ m.deco() }}
+    <div><img src="{{ url_for('static', filename='img/logo.png') }}" alt="PT Perikanan Indonesia (Persero)">
+      <h1>Verifikasi Sertifikat</h1>
+      <p>Periksa keaslian sertifikat Learning Center Manajemen Risiko PT Perikanan Indonesia (Persero).</p></div>
+  </section>
+  <section class="rp">
+    <form method="get" id="fVerif">
+      <h2>Cek keaslian</h2><p class="mut">Masukkan kode verifikasi yang tercetak di sertifikat, di samping QR.</p>
+      <label for="vKode">Kode verifikasi</label><input id="vKode" name="v" required value="{{ kode }}" placeholder="ABCDE-23456" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:1px">
+      {% if err %}<p class="err" role="alert">{{ err }}</p>{% endif %}
+      <button type="submit" style="width:100%;margin-top:18px">Periksa</button>
+      {% if hasil %}
+        {% if not hasil.ditemukan %}<div class="vres bad"><b>Sertifikat tidak ditemukan</b><p>Tidak ada sertifikat dengan kode {{ hasil.kode }}. Periksa kembali kode pada sertifikat.</p></div>
+        {% else %}<div class="vres {{ 'ok' if hasil.sah else 'bad' }}"><b>{{ 'Sertifikat sah' if hasil.sah else 'Sertifikat dibatalkan' }}</b>{% if not hasil.sah %}<p>{{ hasil.alasan or 'Sertifikat ini sudah tidak berlaku.' }}</p>{% endif %}</div>
+          <table class="vtab"><tr><th>Nomor</th><td>{{ hasil.no }}</td></tr><tr><th>Nama</th><td>{{ hasil.nama }}</td></tr>{% if hasil.unit %}<tr><th>Unit kerja</th><td>{{ hasil.unit }}</td></tr>{% endif %}
+            <tr><th>Program</th><td>{{ hasil.program }}</td></tr><tr><th>Nilai post-test</th><td>{{ hasil.nilai }}</td></tr><tr><th>Tanggal terbit</th><td>{{ hasil.tanggal }}</td></tr></table>{% endif %}
+      {% endif %}
+      <p style="margin-top:22px"><a href="{{ url_for('belajar.beranda') if g.user else url_for('auth.masuk') }}" style="font-weight:600">{{ m.ico('back', 16) }} {{ 'Kembali ke aplikasi' if g.user else 'Kembali ke halaman masuk' }}</a></p>
+    </form>
+  </section>
+</div>
+{% endblock %}

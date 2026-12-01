@@ -1,0 +1,81 @@
+{%- set IKON = {
+  'home': '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  'book': '<path d="M3 5.5C3 4.7 3.7 4 4.5 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H3z"/><path d="M21 5.5c0-.8-.7-1.5-1.5-1.5H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/>',
+  'cap': '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>',
+  'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  'chart': '<path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/>',
+  'users': '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.6"/>',
+  'layers': '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  'lib': '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5.2l3.4-1 3.2 15.4-3.4 1z"/>',
+  'idc': '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M14 10h4M14 14h3"/>',
+  'cog': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  'key': '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+  'out': '<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/>',
+  'menu': '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  'check': '<path d="M5 12l5 5 9-10"/>',
+  'video': '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
+  'test': '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>',
+  'back': '<path d="M15 6l-6 6 6 6"/>',
+  'list': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  'shield': '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  'award': '<circle cx="12" cy="9" r="6"/><path d="M8.6 13.9L7 22l5-3 5 3-1.6-8.1"/><path d="M9.5 9l1.8 1.8L14.8 7.4"/>',
+  'bell': '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  'play': '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+  'eye': '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+} -%}
+
+{% macro ico(n, s=None) -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" {% if s %}width="{{ s }}" height="{{ s }}"{% endif %} aria-hidden="true">{{ IKON[n]|safe }}</svg>
+{%- endmacro %}
+
+{% macro deco() -%}
+<svg class="deco" viewBox="0 0 400 220" aria-hidden="true"><path d="M30 34L392 22 168 214 346 54Z" fill="#2eaadc"/><path d="M140 2L400 0 214 210 372 16Z" fill="#3a64a6"/></svg>
+{%- endmacro %}
+
+{% macro chev() -%}
+<svg class="ch" viewBox="0 0 400 220" aria-hidden="true"><path d="M30 34L392 22 168 214 346 54Z" fill="#2eaadc"/><path d="M140 2L400 0 214 210 372 16Z" fill="#7aa6e6"/></svg>
+{%- endmacro %}
+
+{% macro pw(name, id, attr='') -%}
+<div class="pw"><input id="{{ id }}" name="{{ name }}" type="password" {{ attr|safe }}><button type="button" class="eye" data-lihatpw="{{ id }}" aria-label="Tampilkan password" title="Tampilkan password">{{ ico('eye', 19) }}</button></div>
+{%- endmacro %}
+
+{% macro bel(kelas='') -%}
+<button type="button" class="bel {{ kelas }}" data-bukanotif aria-label="Notifikasi{% if notif_baru %}, {{ notif_baru }} belum dibaca{% endif %}" aria-haspopup="dialog">{{ ico('bell', 21) }}{% if notif_baru %}<span class="nbadge">{{ notif_baru if notif_baru < 10 else '9+' }}</span>{% endif %}</button>
+{%- endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro tombol_post(url, label, cls='ghost', konfirmasi='', style='') -%}
+<form method="post" action="{{ url }}" class="inline"{% if konfirmasi %} data-konfirmasi="{{ konfirmasi }}"{% endif %}>{{ csrf() }}<button type="submit" class="{{ cls }}" style="{{ style }}">{{ label }}</button></form>
+{%- endmacro %}
+
+{% macro seg(nilai, total) -%}
+<div class="seg">{% for k, j in JENIS.items() %}<i style="width:{{ (nilai[k] / total * 100) if total else 0 }}%;background:{{ j[1] }}"></i>{% endfor %}</div>
+{%- endmacro %}
+
+{% macro tabel_jam(per_bulan) -%}
+<div class="tbl"><table class="stack"><thead><tr><th>Bulan</th>{% for k, j in JENIS.items() %}<th class="num">{{ j[0] }}</th>{% endfor %}<th class="num">Total</th></tr></thead><tbody>
+{% for k in per_bulan|sort(reverse=True) %}{% set v = per_bulan[k] %}<tr><td data-l="Bulan">{{ k|nama_bulan }}</td>{% for j, jj in JENIS.items() %}<td class="num" data-l="{{ jj[0] }}">{{ v[j]|dur }}</td>{% endfor %}<td class="num" data-l="Total"><b>{{ v.total|dur }}</b></td></tr>
+{% else %}<tr><td colspan="5" class="mut">Belum ada aktivitas.</td></tr>{% endfor %}</tbody></table></div>
+{%- endmacro %}
+
+{% macro tabel_akt(akt) -%}
+<div class="tbl"><table class="stack"><thead><tr><th>Kegiatan</th><th>Jenis</th><th class="num">Durasi</th><th>Terakhir</th></tr></thead><tbody>
+{% for x in akt %}<tr><td data-l="Kegiatan">{{ x.judul }}</td><td data-l="Jenis">{{ JENIS[x.jenis][0] if x.jenis in JENIS else x.jenis }}</td><td class="num" data-l="Durasi">{{ x.detik|dur }}</td><td data-l="Terakhir">{{ x.terakhir|tgl }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">Belum ada aktivitas.</td></tr>{% endfor %}</tbody></table></div>
+{%- endmacro %}
+
+{% macro lvl_tag(l) -%}
+<span class="tag {{ {'Tinggi': 'ok', 'Sedang': 'run', 'Rendah': 'mut'}.get(l, '') }}" {% if l == 'Rendah' %}style="background:#fdecee;color:var(--bad)"{% endif %}>{{ l }}</span>
+{%- endmacro %}
+
+{% macro bar_dim(dim) -%}
+<div style="display:grid;gap:12px">{% for k, v in dim.items() %}<div><div class="row between small" style="margin-bottom:5px"><span>{{ k }}</span><b>{{ v }}</b></div><div class="prog"><i style="width:{{ [0, [100, v]|min]|max }}%"></i></div></div>{% endfor %}</div>
+{%- endmacro %}
+
+{% macro kpi(v, l) -%}<div class="kpi"><b>{{ '–' if v is none else v }}</b><span>{{ l }}</span></div>{%- endmacro %}
+
+{% macro bulan_sel(list, aktif) -%}
+<select name="bulan" aria-label="Periode" style="max-width:220px" data-autosubmit><option value="">Semua periode</option>{% for k in list %}<option value="{{ k }}" {% if aktif == k %}selected{% endif %}>{{ k|nama_bulan }}</option>{% endfor %}</select>
+{%- endmacro %}

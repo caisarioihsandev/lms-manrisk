@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as m with context %}
+{% block title %}Masuk{% endblock %}
+{% block body %}
+<div class="login">
+  <section class="lp">{{ m.deco() }}
+    <div><img src="{{ url_for('static', filename='img/logo.png') }}" alt="PT Perikanan Indonesia (Persero)">
+      <h1>{{ cfgp.judul }}</h1>
+      <p>Belajar bersama untuk meningkatkan budaya sadar risiko.</p></div>
+  </section>
+  <section class="rp">
+    <form method="post" id="fLogin" autocomplete="on">{{ m.csrf() }}
+      <h2>Masuk</h2><p class="mut">Gunakan NIK dan password Anda.</p>
+      {% for kat, t in get_flashed_messages(with_categories=true) %}<p class="note">{{ t }}</p>{% endfor %}
+      <label for="lNik">NIK</label><input id="lNik" name="nik" required autocomplete="username" inputmode="numeric" placeholder="Nomor Induk Karyawan" value="{{ nik }}">
+      <label for="lPw">Password</label>{{ m.pw('password', 'lPw', 'required autocomplete="current-password"') }}
+      {% if err %}<p class="err" role="alert">{{ err }}</p>{% endif %}
+      <button type="submit" style="width:100%;margin-top:22px">Masuk</button>
+      <p class="small mut" style="margin-top:16px">Lupa password? Hubungi bagian Manajemen Risiko untuk reset.</p>
+      <p class="small" style="margin-top:10px"><a href="{{ url_for('belajar.verifikasi') }}" style="font-weight:600">Cek keaslian sertifikat</a></p>
+      <p class="small mut" style="margin-top:28px">PT Perikanan Indonesia (Persero)</p>
+    </form>
+  </section>
+</div>
+{% endblock %}

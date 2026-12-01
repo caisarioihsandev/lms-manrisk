@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block menu %}admin.program_list{% endblock %}
+{% block judul %}Jawaban {{ u.nama }}{% endblock %}
+{% block subjudul %}{{ p.judul }}{% endblock %}
+{% block content %}
+<div><a class="btn ghost" href="{{ url_for('admin.program', pid=p.id, tab='hasil') }}">{{ m.ico('back', 16) }} Peserta & nilai</a></div>
+{% for j, l in [('pre', 'Pre-test'), ('post', 'Post-test')] %}
+<div class="card"><h3>{{ l }}</h3>{% set t = d.get(j) %}
+{% if not t %}<p class="mut">Belum dikerjakan.</p>
+{% else %}<p class="small mut">Dikirim {{ t.waktu|tgl }} · nilai <b>{{ t.nilai }}</b> · waktu {{ t.detik|dur }}</p>
+<div class="tbl"><table><thead><tr><th>Soal</th><th>Jawaban</th><th>Kunci</th></tr></thead><tbody>
+{% for x in t.rincian %}{% set ok = x.jawaban == x.kunci %}<tr><td>{{ x.teks|truncate(110) }}</td><td class="{{ 'ok' if ok else 'bad' }}">{{ 'Kosong' if x.jawaban is none else x.jawaban|huruf }} {{ '✓' if ok else '✗' }}</td><td>{{ x.kunci|huruf }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</div>
+{% endfor %}
+{% endblock %}

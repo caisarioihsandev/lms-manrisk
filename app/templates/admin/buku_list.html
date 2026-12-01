@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block menu %}admin.buku_list{% endblock %}
+{% block judul %}Kelola Buku{% endblock %}
+{% block subjudul %}Koleksi buku dan video perpustakaan{% endblock %}
+{% block content %}
+<div class="row between"><p class="mut" style="margin:0">{{ buku|length }} koleksi ({{ buku|selectattr('tipe', 'equalto', 'video')|list|length }} video)</p><a class="btn acc" href="{{ url_for('admin.buku', bid='baru') }}">+ Tambah buku / video</a></div>
+<div class="card">
+{% for b in buku %}<div class="list-item"><div><b>{{ b.judul }}</b>{% if not b.aktif %} <span class="tag mut">disembunyikan</span>{% endif %}<p class="small mut" style="margin:3px 0 0">{{ b.kategori }} · {{ {'pdf': 'PDF', 'tautan': 'Tautan', 'video': 'Video'}.get(b.tipe, 'Teks') }}</p></div><a class="btn ghost" href="{{ url_for('admin.buku', bid=b.id) }}">Ubah</a></div>
+{% else %}<p class="mut">Belum ada buku.</p>{% endfor %}
+</div>
+{% endblock %}

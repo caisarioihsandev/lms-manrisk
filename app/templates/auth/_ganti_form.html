@@ -1,0 +1,13 @@
+{% import "partials/macros.html" as m with context %}
+<form method="post" class="card" id="fGanti" style="max-width:460px;width:100%">{{ m.csrf() }}
+  <h2>{{ 'Buat password baru' if paksa else 'Ganti password' }}</h2>
+  {% if paksa %}<p class="mut small">{% if alasan == 'kedaluwarsa' %}Password Anda sudah melewati masa berlaku {{ cfgp.masa_password }} hari. Buat password baru untuk melanjutkan.{% else %}Ini login pertama Anda atau password baru saja direset. Buat password pribadi sebelum melanjutkan.{% endif %}</p>{% endif %}
+  <label for="gLama">Password saat ini</label>{{ m.pw('lama', 'gLama', 'required autocomplete="current-password"') }}
+  <label for="gBaru">Password baru</label>{{ m.pw('baru', 'gBaru', 'required minlength="8" autocomplete="new-password"') }}
+  <label for="gUlang">Ulangi password baru</label>{{ m.pw('ulang', 'gUlang', 'required autocomplete="new-password"') }}
+  <p class="small mut" style="margin:10px 0 0">Minimal 8 karakter, berisi huruf dan angka, tidak memuat NIK atau nama Anda, berbeda dari password lama, dan bukan password umum seperti "password123".</p>
+  {% if err %}<p class="err" role="alert">{{ err }}</p>{% endif %}
+  <div class="row" style="margin-top:20px"><button type="submit">Simpan password</button>
+    {% if paksa %}<button type="submit" class="sec" form="fKeluar">Keluar</button>{% else %}<a class="btn sec" href="{{ url_for('belajar.beranda') }}">Batal</a>{% endif %}</div>
+</form>
+{% if paksa %}<form method="post" id="fKeluar" action="{{ url_for('auth.keluar') }}">{{ m.csrf() }}</form>{% endif %}

@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% block menu %}admin.program_list{% endblock %}
+{% block judul %}Kelola Program{% endblock %}
+{% block subjudul %}{{ p.judul }}{% endblock %}
+{% block content %}
+<div><a class="btn ghost" href="{{ url_for('admin.program', pid=p.id, tab='soal') }}">{{ m.ico('back', 16) }} Daftar soal</a></div>
+{% set f = request.form if request.method == 'POST' else none %}
+{% set opsi = [q.opsi_a, q.opsi_b, q.opsi_c, q.opsi_d, q.opsi_e] %}
+{% set kunci = (f.get('kunci')|int(-1)) if f else q.kunci() %}
+<form method="post" class="card">{{ m.csrf() }}<h3>{{ 'Ubah soal' if q.id else 'Soal baru' }}</h3>
+  <label for="qTeks">Pertanyaan</label><textarea id="qTeks" name="teks" required>{{ f.teks if f else q.teks }}</textarea>
+  {% for k in range(5) %}
+  <label for="qO{{ k }}">Pilihan {{ k|huruf }}{{ ' (opsional)' if k > 1 }}</label>
+  <div class="row" style="flex-wrap:nowrap"><input type="radio" name="kunci" value="{{ k }}" aria-label="Jadikan {{ k|huruf }} jawaban benar" style="width:20px;flex:none;min-height:0;accent-color:var(--ok)" {{ 'checked' if kunci == k }}><input id="qO{{ k }}" name="opsi_{{ k }}" value="{{ f['opsi_' ~ k] if f else (opsi[k] or '') }}" {{ 'required' if k < 2 }}></div>
+  {% endfor %}
+  <p class="small mut">Pilih bulatan di kiri untuk menandai jawaban benar.</p>
+  <div class="two"><div><label for="qTes">Dipakai di</label><select id="qTes" name="tes">{% for v, l in [('keduanya', 'Pre-test & post-test'), ('pre', 'Pre-test saja'), ('post', 'Post-test saja')] %}<option value="{{ v }}" {{ 'selected' if (f.tes if f else q.tes) == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="qUrut">Urutan</label><input id="qUrut" name="urutan" type="number" value="{{ f.urutan if f else q.urutan }}"></div></div>
+  <label for="qBahas">Pembahasan (tampil ke pengguna setelah post-test)</label><textarea id="qBahas" name="pembahasan" style="min-height:70px">{{ f.pembahasan if f else (q.pembahasan or '') }}</textarea>
+  {% if err %}<p class="err">{{ err }}</p>{% endif %}
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan soal</button><a class="btn sec" href="{{ url_for('admin.program', pid=p.id, tab='soal') }}">Batal</a></div>
+</form>
+{% endblock %}

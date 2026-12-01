@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block menu %}admin.audit_log{% endblock %}
+{% block judul %}Log Audit{% endblock %}
+{% block subjudul %}Catatan perubahan oleh Manajer Risiko dan Superadmin{% endblock %}
+{% block content %}
+<div class="row between"><form method="get"><input name="q" placeholder="Cari nama, aksi, atau detail…" value="{{ q }}" aria-label="Cari log" style="max-width:360px"></form><a class="btn sec" href="{{ url_for('admin.audit_log', q=q or None, format='csv') }}">Ekspor CSV</a></div>
+<p class="small mut" style="margin:0">Menampilkan {{ rows|length }} dari {{ total }} catatan terbaru (maksimal 1.000). Password dan kunci API tidak pernah dicatat.</p>
+<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Detail</th></tr></thead><tbody>
+{% for a in rows[:300] %}<tr><td data-l="Waktu" style="white-space:nowrap">{{ a.waktu|tgl }}</td><td data-l="Oleh"><b>{{ a.nama }}</b><br><span class="small mut">{{ PERAN.get(a.peran, a.peran) }} · NIK {{ a.nik }}</span></td><td data-l="Aksi">{{ a.aksi }}</td><td data-l="Detail" class="small">{{ a.detail }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">Belum ada catatan.</td></tr>{% endfor %}</tbody></table></div></div>
+{% if rows|length > 300 %}<p class="small mut">Hanya 300 baris pertama yang ditampilkan. Persempit pencarian atau ekspor CSV untuk melihat semuanya.</p>{% endif %}
+{% endblock %}

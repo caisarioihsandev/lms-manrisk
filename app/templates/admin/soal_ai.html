@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block menu %}admin.program_list{% endblock %}
+{% block judul %}Kelola Program{% endblock %}
+{% block subjudul %}{{ p.judul }}{% endblock %}
+{% block content %}
+<div><a class="btn ghost" href="{{ url_for('admin.program', pid=p.id, tab='soal') }}">{{ m.ico('back', 16) }} Daftar soal</a></div>
+{% if draf %}
+<form method="post" class="card" action="{{ url_for('admin.soal_ai_simpan', pid=p.id) }}">{{ m.csrf() }}
+  <div class="row between" style="align-items:flex-start"><div><h3 style="margin:0">Draf soal dari AI</h3>
+    <p class="small mut" style="margin:4px 0 0">{{ draf.soal|length }} soal dari {{ draf.model }}. Periksa pertanyaan dan kunci jawaban sebelum menyimpan, karena AI bisa keliru. Hapus centang pada soal yang tidak dipakai.</p></div>
+    <div class="row" style="flex:none"><a class="btn sec" href="{{ url_for('admin.soal_ai', pid=p.id, ulang=1) }}">Ubah permintaan</a><button type="submit" class="ghost" form="fBatalAi">Batal</button></div></div>
+  {% for q in draf.soal %}
+  <label class="list-item" style="align-items:flex-start;cursor:pointer;font-weight:400;margin:0">
+    <input type="checkbox" name="pilih" value="{{ loop.index0 }}" checked style="width:18px;height:18px;min-height:0;flex:none;margin-top:3px;accent-color:var(--navy)">
+    <div style="flex:1"><p style="margin:0 0 6px;font-size:15px"><b>{{ loop.index }}.</b> {{ q.teks }}</p>
+      <p class="small mut" style="margin:0">{% for o in q.opsi %}<span class="{{ 'ok' if q.jawaban == loop.index0 }}">{{ loop.index0|huruf }}. {{ o }}{{ ' ✓' if q.jawaban == loop.index0 }}</span>{{ ' · ' if not loop.last }}{% endfor %}</p>
+      {% if q.pembahasan %}<p class="small mut" style="margin:6px 0 0">Pembahasan: {{ q.pembahasan }}</p>{% endif %}</div></label>
+  {% endfor %}
+  <div class="row" style="margin-top:16px"><button class="acc" type="submit">Simpan soal terpilih</button></div>
+</form>
+<form method="post" id="fBatalAi" action="{{ url_for('admin.soal_ai_batal', pid=p.id) }}">{{ m.csrf() }}</form>
+{% else %}
+<form method="post" class="card" id="fAi" data-sibuk="AI sedang menyusun soal, biasanya 10 sampai 40 detik…">{{ m.csrf() }}<h3>Buat soal dengan AI</h3>
+  <p class="small mut" style="margin:0">AI menyusun draf soal pilihan ganda. Anda meninjau dan memilih soal sebelum disimpan.</p>
+  <label for="aiTopik">Topik atau fokus soal</label><input id="aiTopik" name="topik" value="{{ form.topik or '' }}" placeholder="mis. mengenali dan melaporkan indikasi fraud">
+  <div class="two"><div><label for="aiBuku">Ambil materi dari buku</label><select id="aiBuku" name="buku_id"><option value="">Tanpa buku</option>{% for b in buku %}<option value="{{ b.id }}" {{ 'selected' if form.buku_id == b.id }}>{{ b.judul }}</option>{% endfor %}</select></div>
+    <div><label for="aiJumlah">Jumlah soal (maks. 20)</label><input id="aiJumlah" name="jumlah" type="number" min="1" max="20" value="{{ form.jumlah or 10 }}"></div>
+    <div><label for="aiTingkat">Tingkat kesulitan</label><select id="aiTingkat" name="tingkat">{% for k, l in [('dasar', 'Dasar'), ('menengah', 'Menengah'), ('lanjut', 'Lanjut')] %}<option value="{{ k }}" {{ 'selected' if (form.tingkat or 'menengah') == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="aiTes">Dipakai di</label><select id="aiTes" name="tes">{% for k, l in [('keduanya', 'Pre-test & post-test'), ('pre', 'Pre-test saja'), ('post', 'Post-test saja')] %}<option value="{{ k }}" {{ 'selected' if form.tes == k }}>{{ l }}</option>{% endfor %}</select></div></div>
+  <label for="aiMateri">Materi tambahan (opsional)</label><textarea id="aiMateri" name="materi" placeholder="Tempel ringkasan materi, kebijakan, atau poin penting dari sesi Zoom">{{ form.materi or '' }}</textarea>
+  <p class="small mut">Hanya buku berformat teks yang bisa dipakai sebagai sumber; isi PDF belum terbaca. Proses membuat soal biasanya butuh 10 sampai 40 detik.</p>
+  {% if err %}<p class="err">{{ err }}</p>{% endif %}
+  <div class="row" style="margin-top:16px"><button type="submit" class="acc">Buat draf soal</button><a class="btn sec" href="{{ url_for('admin.program', pid=p.id, tab='soal') }}">Batal</a></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.perpustakaan{% endblock %}
+{% block judul %}Perpustakaan{% endblock %}
+{% block subjudul %}Buku, pedoman, dan video pembelajaran{% endblock %}
+{% block content %}
+<div class="row between">
+  <div class="chips"><a class="{{ 'on' if not kat }}" href="{{ url_for('belajar.perpustakaan', q=cari or None, jenis=jenis or None) }}">Semua</a>
+    {% for k in kategori %}<a class="{{ 'on' if kat == k }}" href="{{ url_for('belajar.perpustakaan', kat=k, q=cari or None, jenis=jenis or None) }}">{{ k }}</a>{% endfor %}</div>
+  <form method="get" class="row" style="flex:1 1 320px;max-width:520px;flex-wrap:nowrap">{% if kat %}<input type="hidden" name="kat" value="{{ kat }}">{% endif %}
+    <select name="jenis" aria-label="Jenis koleksi" style="max-width:170px" data-autosubmit><option value="">Buku & video</option><option value="bacaan" {{ 'selected' if jenis == 'bacaan' }}>Bacaan saja</option><option value="video" {{ 'selected' if jenis == 'video' }}>Video saja</option></select>
+    <input name="q" placeholder="Cari judul atau penulis…" value="{{ cari }}" aria-label="Cari koleksi"></form>
+</div>
+<div class="books">
+  {% for b in buku %}{% set ki = kategori.index(b.kategori) if b.kategori in kategori else 0 %}
+  <a class="book" href="{{ url_for('belajar.baca', bid=b.id) }}"><div class="spine" style="background:linear-gradient(150deg,{{ COVER[ki % COVER|length] }})"><small>{{ b.kategori }}</small><em>{{ b.judul }}</em>{% if b.tipe == 'video' %}<span class="play">{{ m.ico('play', 18) }}</span>{% endif %}</div>
+    <div class="bd">{% if b.penulis %}<p>{{ b.penulis }}</p>{% endif %}<p>{{ {'pdf': 'PDF', 'tautan': 'Tautan', 'video': 'Video'}.get(b.tipe, 'Bacaan') }}{% if baca.get(b.id) %} · {{ 'ditonton' if b.tipe == 'video' else 'dibaca' }} {{ baca[b.id]|dur }}{% endif %}</p></div></a>
+  {% else %}<p class="mut">Belum ada koleksi di kategori ini.</p>{% endfor %}
+</div>
+{% endblock %}

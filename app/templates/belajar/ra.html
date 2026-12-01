@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.risk_awareness{% endblock %}
+{% block judul %}Risk Awareness{% endblock %}
+{% block subjudul %}Penilaian kesadaran risiko tahunan{% endblock %}
+{% block content %}
+{% if ra.hasil %}{% set h = ra.hasil %}
+<section class="hero">{{ m.deco() }}<p class="sub" style="margin:0">Penilaian Risk Awareness {{ ra.periode }}</p>
+  <div class="bigh"><b>{{ h.skor }}</b><span>dari 100</span></div><div style="position:relative">{{ m.lvl_tag(h.level) }}</div>
+  <p class="sub">Terima kasih, penilaian Anda tercatat pada {{ h.waktu|tgl }}. Skor ini menggambarkan tingkat kesadaran risiko berdasarkan jawaban Anda sendiri.</p></section>
+<div class="card"><h3>Skor per dimensi</h3>{{ m.bar_dim(ra.dimensi) }}</div>
+{% elif not ra.buka %}
+<div class="card"><h3>Penilaian Risk Awareness belum dibuka</h3><p class="mut">Penilaian dilakukan setahun sekali. Menu ini aktif kembali saat periode penilaian dibuka oleh bagian Manajemen Risiko.</p></div>
+{% elif not isi %}
+<section class="hero">{{ m.deco() }}<h1>Penilaian Risk Awareness {{ ra.periode }}</h1>
+  <p class="sub">Kuesioner singkat untuk mengukur kesadaran dan budaya risiko di perusahaan. Tidak ada jawaban benar atau salah; jawablah sesuai keadaan yang Anda alami sehari-hari.</p>
+  <div class="stats"><div class="stat"><b>Skala 1–5</b><span>Sangat tidak setuju sampai sangat setuju</span></div>{% if ra.selesai %}<div class="stat"><b>{{ ra.selesai|tgl(false) }}</b><span>Batas pengisian</span></div>{% endif %}<div class="stat"><b>±10 menit</b><span>Perkiraan waktu</span></div></div></section>
+<div><a class="btn acc" href="{{ url_for('belajar.risk_awareness', mulai=1) }}">Mulai penilaian</a></div>
+{% else %}
+<form method="post" id="fRA" data-draf="ra-{{ g.user.nik }}-{{ ra.periode }}" data-konfirmasi="Kirim penilaian? Jawaban tidak bisa diubah setelah dikirim.">{{ m.csrf() }}
+<div class="card" style="position:sticky;top:86px;z-index:5;padding:14px 20px"><div class="row between"><b>Penilaian Risk Awareness {{ ra.periode }}</b><span class="tag run" id="nTerjawab">0 dari {{ isi.pernyataan|length }} terjawab</span></div><div class="prog" style="margin-top:10px"><i id="progTes" style="width:0%"></i></div></div>
+<div class="card" style="margin-top:20px">
+  {% set ns = namespace(dim='') %}
+  {% for p in isi.pernyataan %}
+    {% if p.dimensi != ns.dim %}<h3 style="margin:{{ '26px' if not loop.first else '0' }} 0 6px;color:var(--navy3)">{{ p.dimensi }}</h3>{% set ns.dim = p.dimensi %}{% endif %}
+    <div class="list-item ra-item" style="display:block"><p style="margin:0 0 10px"><b>{{ loop.index }}.</b> {{ p.teks }}</p>
+      <div class="likert">{% for s in isi.skala %}{% set v = loop.index %}<label class="{{ 'sel' if jawaban.get('ra_' ~ p.id) == v|string }}"><input type="radio" name="ra_{{ p.id }}" value="{{ v }}" {{ 'checked' if jawaban.get('ra_' ~ p.id) == v|string }}><b>{{ v }}</b><span>{{ s }}</span></label>{% endfor %}</div></div>
+  {% endfor %}
+  <div class="row" style="margin-top:20px"><button type="submit" class="acc">Kirim penilaian</button><a class="btn ghost" href="{{ url_for('belajar.beranda') }}">Simpan draf & keluar</a></div>
+</div></form>
+{% endif %}
+{% endblock %}

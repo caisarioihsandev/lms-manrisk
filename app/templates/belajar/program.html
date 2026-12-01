@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% block menu %}belajar.learning{% endblock %}
+{% block judul %}Learning Risiko{% endblock %}
+{% block subjudul %}{{ p.judul }}{% endblock %}
+{% macro nilai(a) %}<div class="score"><b>{{ a.nilai }}</b><span class="mut">/ 100</span></div><p>{{ a.benar }} dari {{ a.jumlah }} benar · {% if a.nilai >= kkm %}<span class="ok">memenuhi KKM</span>{% else %}<span class="bad">di bawah KKM</span>{% endif %} {{ kkm }}</p>{% endmacro %}
+{% block content %}
+{% set pr = s.pr %}
+<div><a class="btn ghost" href="{{ url_for('belajar.learning') }}">{{ m.ico('back', 16) }} Semua program</a></div>
+<section class="hero" style="padding-bottom:26px">{{ m.deco() }}<span class="tag {{ s.label[1] }}" style="position:relative">{{ s.label[0] }}</span><h1 style="margin-top:10px">{{ p.judul }}</h1>{% if p.deskripsi %}<p class="sub">{{ p.deskripsi }}</p>{% endif %}</section>
+<div class="card"><div class="stepper">
+  {% set ns = namespace(i=0) %}
+  {% if p.pakai_pre %}{% set ns.i = ns.i + 1 %}<div class="st {{ 'd' if 'pre' in pr }} {{ 'now' if s.now == 'pre' }}"><span class="dot">{{ '✓' if 'pre' in pr else ns.i }}</span><b>Pre-test</b><small>{{ 'Nilai ' ~ pr.pre.nilai if 'pre' in pr else 'Belum' }}</small></div>{% endif %}
+  {% if p.pakai_sesi %}{% set ns.i = ns.i + 1 %}<div class="st {{ 'd' if 'hadir' in pr }} {{ 'now' if s.now == 'sesi' }}"><span class="dot">{{ '✓' if 'hadir' in pr else ns.i }}</span><b>{{ p.sesi_jenis or 'Sesi' }}</b><small>{{ 'Hadir' if 'hadir' in pr else (p.sesi_mulai|tgl(false) if p.sesi_mulai else 'Menyusul') }}</small></div>{% endif %}
+  {% if p.pakai_post %}{% set ns.i = ns.i + 1 %}<div class="st {{ 'd' if 'post' in pr }} {{ 'now' if s.now == 'post' }}"><span class="dot">{{ '✓' if 'post' in pr else ns.i }}</span><b>Post-test</b><small>{{ 'Nilai ' ~ pr.post.nilai if 'post' in pr else 'Belum' }}</small></div>{% endif %}
+</div></div>
+<div class="track">
+  {% if p.pakai_pre %}
+  <div class="stop {{ 'done' if 'pre' in pr }} {{ 'now' if s.now == 'pre' }}"><div class="hd"><span class="ic">{{ m.ico('check' if 'pre' in pr else 'test') }}</span><h3>Pre-test</h3></div>
+    {% if 'pre' in pr %}{{ nilai(pr.pre) }}<p>Dikerjakan {{ pr.pre.waktu|tgl }}</p>
+    {% else %}<p>Mengukur pemahaman awal Anda sebelum sesi.</p><a class="btn" href="{{ url_for('belajar.tes', pid=p.id, jenis='pre') }}">Mulai pre-test</a>{% endif %}</div>
+  {% endif %}
+  {% if p.pakai_sesi %}
+  <div class="stop {{ 'done' if 'hadir' in pr }} {{ 'now' if s.now == 'sesi' }}"><div class="hd"><span class="ic">{{ m.ico('check' if 'hadir' in pr else 'video') }}</span><h3>{{ p.sesi_jenis or 'Sesi Zoom' }}</h3></div>
+    <p><b style="color:var(--ink)">{{ p.sesi_mulai|tgl if p.sesi_mulai else 'Jadwal menyusul' }}</b>{% if p.sesi_durasi_menit %} · {{ p.sesi_durasi_menit }} menit{% endif %}</p>{% if p.sesi_lokasi %}<p>{{ p.sesi_lokasi }}</p>{% endif %}
+    {% if 'hadir' in pr %}<p class="ok">Kehadiran tercatat · {{ pr.hadir.menit }} menit masuk jam pembelajaran</p>
+    {% else %}
+      {% if p.sesi_link and p.sesi_link.startswith('https://') %}<a class="btn acc" href="{{ p.sesi_link }}" target="_blank" rel="noopener">{{ m.ico('video', 16) }} Gabung {{ p.sesi_jenis or 'Zoom' }}</a>{% endif %}
+      {% if p.kode_hadir %}<form method="post" action="{{ url_for('belajar.kode', pid=p.id) }}" class="row" style="flex-wrap:nowrap">{{ m.csrf() }}<input name="kode" placeholder="Kode kehadiran" aria-label="Kode kehadiran" {{ '' if boleh_kode else 'disabled' }} required><button type="submit" {{ '' if boleh_kode else 'disabled' }}>Kirim</button></form>
+        <p class="small">{{ 'Kode diumumkan Manajemen Risiko saat sesi berlangsung.' if boleh_kode else 'Kode bisa dimasukkan mulai 15 menit sebelum sesi.' }}</p>
+      {% else %}<p class="small">Kehadiran dicatat oleh Manajemen Risiko.</p>{% endif %}
+    {% endif %}</div>
+  {% endif %}
+  {% if p.pakai_post %}
+  <div class="stop {{ 'done' if 'post' in pr }} {{ 'now' if s.now == 'post' }}"><div class="hd"><span class="ic">{{ m.ico('check' if 'post' in pr else 'test') }}</span><h3>Post-test</h3></div>
+    {% if 'post' in pr %}{{ nilai(pr.post) }}
+      {% if 'pre' in pr %}{% set sel = pr.post.nilai - pr.pre.nilai %}<p>Perubahan dari pre-test: <b style="color:{{ 'var(--ok)' if sel >= 0 else 'var(--bad)' }}">{{ '+' if sel > 0 }}{{ sel }}</b></p>{% endif %}
+      {% if sert %}<p class="ok">Sertifikat terbit · {{ sert.no }}</p>
+      {% elif sert_batal %}<p class="small mut">Sertifikat {{ sert_batal.no }} dibatalkan{% if sert_batal.alasan_batal %}: {{ sert_batal.alasan_batal }}{% endif %}.</p>
+      {% elif sert_aktif and pr.post.nilai < kkm %}<p class="small mut">Sertifikat terbit bila nilai post-test mencapai KKM {{ kkm }}.</p>{% endif %}
+      <div class="row"><a class="btn sec" href="{{ url_for('belajar.program', pid=p.id, pembahasan=1) }}#pembahasan">Lihat pembahasan</a>
+      {% if sert %}<a class="btn acc" href="{{ url_for('belajar.sertifikat_pdf', kode=sert.kode) }}" target="_blank" rel="noopener">{{ m.ico('award', 16) }} Unduh sertifikat</a>{% endif %}</div>
+    {% else %}<p>{% if not s.pre_done %}Terbuka setelah pre-test.{% elif p.post_setelah_sesi and not s.hadir %}Terbuka setelah kehadiran sesi tercatat.{% elif not p.post_dibuka %}Belum dibuka Manajemen Risiko.{% else %}Kerjakan setelah mengikuti sesi.{% endif %}</p>
+      {% if s.post_open %}<a class="btn" href="{{ url_for('belajar.tes', pid=p.id, jenis='post') }}">Mulai post-test</a>{% else %}<button disabled>Mulai post-test</button>{% endif %}{% endif %}</div>
+  {% endif %}
+</div>
+{% if review %}
+<div class="card" id="pembahasan"><h3>Pembahasan post-test</h3>
+  {% for q in review %}{% set ok = q.saya == q.kunci %}
+  <div class="list-item" style="align-items:flex-start"><div><p style="margin:0 0 4px"><b>{{ loop.index }}.</b> {{ q.teks }}</p>
+    <p class="small" style="margin:0">Jawaban Anda: <span class="{{ 'ok' if ok else 'bad' }}">{% if q.saya is none %}kosong{% else %}{{ q.saya|huruf }}. {{ q.opsi[q.saya] }}{% endif %} {{ '✓' if ok else '✗' }}</span>{% if not ok and q.kunci is not none %} · Benar: {{ q.kunci|huruf }}. {{ q.opsi[q.kunci] }}{% endif %}</p>
+    {% if q.pembahasan %}<p class="small mut" style="margin:4px 0 0">{{ q.pembahasan }}</p>{% endif %}</div></div>
+  {% endfor %}</div>
+{% endif %}
+{% endblock %}

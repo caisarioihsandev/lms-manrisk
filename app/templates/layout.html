@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as m with context %}
+{% block title %}{{ self.judul() }}{% endblock %}
+{% block body %}
+{%- set ep = request.endpoint or '' -%}
+{%- set nav = [
+  ('Belajar', true, [
+    ('belajar.beranda', 'Beranda', 'home', true),
+    ('belajar.perpustakaan', 'Perpustakaan', 'book', true),
+    ('belajar.learning', 'Learning Risiko', 'cap', true),
+    ('belajar.jam_belajar', 'Jam Belajar Saya', 'clock', true),
+    ('belajar.sertifikat_saya', 'Sertifikat Saya', 'award', true),
+    ('belajar.risk_awareness', 'Risk Awareness', 'shield', ra_menu)]),
+  ('Manajemen risiko', is_staf, [
+    ('admin.dashboard', 'Dashboard', 'chart', true),
+    ('admin.peserta', 'Peserta & Jam', 'users', true),
+    ('admin.program_list', 'Kelola Program', 'layers', true),
+    ('admin.buku_list', 'Kelola Buku', 'lib', true),
+    ('admin.ra', 'Risk Awareness', 'shield', true),
+    ('admin.sertifikat_list', 'Sertifikat', 'award', true),
+    ('admin.pengumuman', 'Pengumuman', 'bell', true),
+    ('admin.pengguna', 'Pengguna', 'idc', true)]),
+  ('Sistem', is_super, [
+    ('admin.pengaturan', 'Pengaturan', 'cog', true),
+    ('admin.audit_log', 'Log Audit', 'list', true)])
+] -%}
+{%- set aktif = self.menu()|trim -%}
+<div class="shell" id="shell">
+  <aside class="side">
+    <div class="brand"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="Perikanan Indonesia"><span>Learning Center Manajemen Risiko</span></div>
+    {% for grup, tampil, item in nav if tampil %}
+    <div class="navg"><p>{{ grup }}</p>
+      {% for e, label, ik, ok in item if ok %}
+      <a class="nav {{ 'on' if aktif == e else '' }}" href="{{ url_for(e) }}">{{ m.ico(ik) }}{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="me">
+      <div class="who"><div class="av">{{ g.user.nama|inisial }}</div><div style="min-width:0"><b>{{ g.user.nama }}</b><span class="role {{ peran_saya }}">{{ PERAN[peran_saya] }}</span></div></div>
+      <div class="acts"><a class="btn" style="flex:1;background:rgba(255,255,255,.06);color:#c3d1e6;font:500 13px 'Plus Jakarta Sans',sans-serif;min-height:36px;padding:8px" href="{{ url_for('auth.ganti_password') }}">{{ m.ico('key', 15) }} Password</a>
+        <form method="post" action="{{ url_for('auth.keluar') }}" style="flex:1;display:flex">{{ m.csrf() }}<button type="submit" style="flex:1">{{ m.ico('out', 15) }} Keluar</button></form></div>
+    </div>
+  </aside>
+  <div class="scrim" data-tutupmenu></div>
+  <main class="main">
+    <header class="top {{ 'tanpajudul' if self.tanpajudul()|trim }}">
+      <button class="burger" type="button" data-bukamenu aria-label="Menu">{{ m.ico('menu', 20) }}</button>
+      <div class="ttl"><h1>{% block judul %}{% endblock %}</h1><p>{% block subjudul %}{% endblock %}</p></div>
+      <span class="date">{{ tanggal_hari_ini }}</span>
+      {{ m.bel() }}
+    </header>
+    <div class="content">
+      {% with pesan = get_flashed_messages(with_categories=true) %}{% if pesan %}<div class="flashes">{% for kat, t in pesan %}<div class="flash {{ kat }}" role="status">{{ t }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<div class="nwrap" id="nPanel" hidden data-url="{{ url_for('belajar.notif_dibaca') }}" data-baru="{{ notif_baru }}">
+  <div class="npanel" role="dialog" aria-label="Notifikasi">
+    <div class="nhead"><b>Notifikasi</b><button type="button" class="ghost" data-tutupnotif aria-label="Tutup">Tutup</button></div>
+    <div class="nlist">
+    {% for n in notif %}{% set url = url_for(n.ke, **n.kw) if n.ke else '' %}
+      {% set isi %}<span class="nic j-{{ n.jenis }}">{{ m.ico(n.ikon, 18) }}</span><span class="ntx"><b>{{ n.judul }}</b>{% if n.isi %}<span>{{ n.isi }}</span>{% endif %}<small>{{ n.waktu|relatif }}</small></span>{% endset %}
+      {% set kelas = 'nitem baru' if n.waktu > (g.user.notif_dibaca or '') else 'nitem' %}
+      {% if url %}<a class="{{ kelas }}" href="{{ url }}">{{ isi }}</a>{% else %}<div class="{{ kelas }}">{{ isi }}</div>{% endif %}
+    {% else %}<p class="mut" style="padding:18px;margin:0">Belum ada notifikasi.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block menu %}{% endblock %}
+{% block tanpajudul %}{% endblock %}

@@ -1,0 +1,18 @@
+# /etc/systemd/system/lms-mr.service
+# Menjalankan LMS MR dengan gunicorn sebagai layanan yang otomatis hidup lagi saat server restart.
+# Sesuaikan User dan path bila folder aplikasi bukan /opt/lms-mr.
+[Unit]
+Description=LMS Manajemen Risiko PT Perikanan Indonesia (Flask + gunicorn)
+After=network.target
+
+[Service]
+User=lms
+Group=www-data
+WorkingDirectory=/opt/lms-mr
+# .env dibaca oleh run.py (python-dotenv) dari WorkingDirectory
+ExecStart=/opt/lms-mr/venv/bin/gunicorn --workers 3 --threads 2 --timeout 120 --bind 127.0.0.1:8000 --access-logfile - --error-logfile - run:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
