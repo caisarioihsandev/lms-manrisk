@@ -66,17 +66,20 @@ def lengkapi(u):
     Program yang sertifikatnya pernah dibatalkan admin tidak diterbitkan ulang otomatis."""
     if cfg().get("sert_aktif") != "TRUE":
         return
-    punya = {s.program_id for s in Sertifikat.query.filter_by(nik=u.nik)}
-    baru = False
-    for h in Hasil.query.filter_by(nik=u.nik, jenis="post"):
-        if h.program_id in punya:
-            continue
-        p = db.session.get(Program, h.program_id)
-        if p and h.nilai >= kkm(p):
+    from .layanan import kunci_program
+
+    nik = u.nik
+    punya = {s.program_id for s in Sertifikat.query.filter_by(nik=nik)}
+    kandidat = [h.program_id for h in Hasil.query.filter_by(nik=nik, jenis="post") if h.program_id not in punya]
+    for pid in kandidat:
+        kunci_program(pid)
+        p = db.session.get(Program, pid)
+        h = Hasil.query.filter_by(nik=nik, program_id=pid, jenis="post").first()
+        if p and h and h.nilai >= kkm(p) and not Sertifikat.query.filter_by(nik=nik, program_id=pid).first():
             terbitkan(u, p, h.nilai)
-            baru = True
-    if baru:
-        db.session.commit()
+            db.session.commit()
+        else:
+            db.session.rollback()
 
 
 def batalkan_karena_reset(nik, pid):

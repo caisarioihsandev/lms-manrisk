@@ -95,6 +95,7 @@ CREATE TABLE pengguna (
 	nama VARCHAR(160) NOT NULL,
 	unit VARCHAR(160),
 	jabatan VARCHAR(80),
+	tingkat_bod VARCHAR(80),
 	peran VARCHAR(20),
 	aktif BOOL,
 	password_awal VARCHAR(120),

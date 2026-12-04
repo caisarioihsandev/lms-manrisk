@@ -5,7 +5,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, r
 
 from ..extensions import db
 from ..keamanan import Gagal, is_staf, login_wajib
-from ..layanan import (catat_baca, jam_pengguna, kirim_kode, kirim_tes, kkm_program, mulai_tes, pembahasan,
+from ..layanan import (catat_baca, jam_pengguna, kirim_kode, kirim_tes, kkm_program, kunci_program, mulai_tes, pembahasan,
                        progres, program_aktif, ra_kirim, ra_mulai, ra_status, sesi_boleh_kode, status_program)
 from ..models import Buku, Jam, Program, Sertifikat
 from ..layanan import RA_SKALA
@@ -143,11 +143,12 @@ def program(pid):
 @bp.route("/learning/<pid>/tes/<jenis>", methods=["GET", "POST"])
 @login_wajib
 def tes(pid, jenis):
+    kunci_program(pid)
     p = _program(pid)
     if request.method == "POST":
         jw = {k[2:]: v for k, v in request.form.items() if k.startswith("q_")}
         try:
-            r = kirim_tes(g.user, p, jenis, jw)
+            r = kirim_tes(g.user, p, jenis, jw, request.form.get("sesi_tes"))
             lulus = "memenuhi" if r["nilai"] >= r["kkm"] else "di bawah"
             flash(f"Nilai {'pre' if jenis == 'pre' else 'post'}-test Anda: {r['nilai']} "
                   f"({r['benar']} dari {r['jumlah']} benar, {lulus} KKM {r['kkm']}).", "ok")
@@ -158,16 +159,17 @@ def tes(pid, jenis):
             flash(str(e), "err")
             return redirect(url_for("belajar.program", pid=p.id))
     try:
-        qs = mulai_tes(g.user, p, jenis)
+        qs, sesi = mulai_tes(g.user, p, jenis)
     except Gagal as e:
         flash(str(e), "err")
         return redirect(url_for("belajar.program", pid=p.id))
-    return render_template("belajar/tes.html", p=p, jenis=jenis, qs=qs)
+    return render_template("belajar/tes.html", p=p, jenis=jenis, qs=qs, sesi=sesi)
 
 
 @bp.post("/learning/<pid>/kode")
 @login_wajib
 def kode(pid):
+    kunci_program(pid)
     p = _program(pid)
     try:
         menit = kirim_kode(g.user, p, request.form.get("kode"))

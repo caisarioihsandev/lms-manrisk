@@ -10,6 +10,7 @@ class Pengguna(db.Model):
     nama = db.Column(db.String(160), nullable=False)
     unit = db.Column(db.String(160), default="")
     jabatan = db.Column(db.String(80), default="")
+    tingkat_bod = db.Column(db.String(80))  # NULL menandai baris yang belum dimigrasi
     peran = db.Column(db.String(20), default="peserta")  # superadmin | manager | peserta
     aktif = db.Column(db.Boolean, default=True)
     password_awal = db.Column(db.String(120), default="")  # dihapus setelah login pertama

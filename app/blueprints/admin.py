@@ -3,20 +3,21 @@ import io
 import json
 import os
 import re
+import secrets
 import uuid
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request,
-                   url_for)
+                   send_file, url_for)
 
-from .. import ai, sertifikat
+from .. import ai, impor_soal, sertifikat
 from ..extensions import db
 from ..keamanan import Gagal, audit, is_super, peran, staf_wajib, super_wajib
-from ..layanan import (RA_SKALA, bulan_tersedia, hasil_program, jam_pengguna, jawaban_peserta, kkm_program, progres,
+from ..layanan import (RA_SKALA, bulan_tersedia, hasil_program, jam_pengguna, jawaban_peserta, kkm_program, kunci_program, progres, reset_progres_program,
                        ra_laporan, ra_seed, rekap_peserta, ringkasan_program, tandai_hadir)
-from ..models import (Audit, Buku, Hasil, Kehadiran, Pengguna, Pengumuman, Program, RAJawaban, RAPernyataan,
+from ..models import (Audit, Buku, Hasil, Jam, Kehadiran, Penanda, Pengguna, Pengumuman, Program, RAJawaban, RAPernyataan,
                       Sertifikat, Soal)
 from ..notif import TUJUAN
-from ..util import (bulat, cfg_publik, hari_sejak, id_baru, json_aman, penanda_ambil, penanda_hapus,
+from ..util import (PERAN, bulat, cfg_publik, hari_sejak, id_baru, json_aman, penanda_ambil, penanda_hapus, pisahkan_jabatan_lama,
                     penanda_simpan, sekarang, simpan_cfg)
 
 bp = Blueprint("admin", __name__)
@@ -75,14 +76,14 @@ def dashboard():
 def peserta():
     bulan, q = request.args.get("bulan", ""), request.args.get("q", "").strip().lower()
     rows = [p for p in rekap_peserta(bulan)
-            if not q or q in " ".join([p["nama"], p["nik"], p["unit"] or "", p["jabatan"] or ""]).lower()]
+            if not q or q in " ".join([p["nama"], p["nik"], p["unit"] or "", p["jabatan"] or "", p["tingkat_bod"] or ""]).lower()]
     rows.sort(key=lambda p: -p["total"])
     if request.args.get("format") == "csv":
         audit("Ekspor CSV peserta", bulan or "semua periode")
         db.session.commit()
         return _csv(f"jam-belajar-{bulan or 'semua'}.csv",
-                    ["NIK", "Nama", "Unit", "Jabatan", "Peran", "Baca (jam)", "Tes (jam)", "Sesi (jam)", "Total (jam)"],
-                    [[p["nik"], p["nama"], p["unit"], p["jabatan"], p["peran"]] +
+                    ["NIK", "Nama", "Unit", "Jabatan", "Tingkat BOD", "Peran", "Baca (jam)", "Tes (jam)", "Sesi (jam)", "Total (jam)"],
+                    [[p["nik"], p["nama"], p["unit"], p["jabatan"], p["tingkat_bod"], p["peran"]] +
                      [round(p[j] / 3600, 2) for j in ("baca", "tes", "sesi", "total")] for p in rows])
     return render_template("admin/peserta.html", rows=rows, bulan=bulan, bulan_list=bulan_tersedia(),
                            q=request.args.get("q", ""))
@@ -96,6 +97,21 @@ def peserta_detail(nik):
     progs = {p.id: p for p in Program.query}
     return render_template("admin/peserta_detail.html", u=u, jam=jam_pengguna(nik),
                            program=[(progs.get(pid), x) for pid, x in pr.items()])
+
+
+@bp.post("/peserta/<nik>/jam-materi/hapus")
+@super_wajib
+def jam_materi_hapus(nik):
+    u = db.session.get(Pengguna, nik) or abort(404)
+    q = Jam.query.filter_by(nik=u.nik, jenis="baca")
+    ref = request.form.get("ref")
+    if ref is not None:
+        q = q.filter_by(ref_id=ref)
+    jumlah = q.delete()
+    audit("Hapus jam belajar materi", f"NIK {u.nik} · {ref if ref is not None else 'semua materi'} · {jumlah} catatan")
+    db.session.commit()
+    flash(f"{jumlah} catatan jam belajar buku dan video dihapus.", "ok")
+    return redirect(url_for("admin.peserta_detail", nik=u.nik))
 
 
 # ---------- program ----------
@@ -146,6 +162,8 @@ def program_baru():
 @bp.route("/program/<pid>", methods=["GET", "POST"])
 @staf_wajib
 def program(pid):
+    if request.method == "POST":
+        kunci_program(pid)
     p = _program(pid)
     tab, err = request.args.get("tab", "hasil"), ""
     if request.method == "POST":
@@ -167,21 +185,36 @@ def program(pid):
     return render_template("admin/program.html", **ctx)
 
 
+@bp.post("/program/<pid>/reset")
+@super_wajib
+def program_reset(pid):
+    kunci_program(pid)
+    p = _program(pid)
+    reset_progres_program(p.id)
+    audit("Reset progres program", p.judul)
+    db.session.commit()
+    flash("Progres seluruh peserta dan jam belajar dari program ini direset.", "ok")
+    return redirect(url_for("admin.program", pid=p.id, tab="hasil"))
+
+
 @bp.post("/program/<pid>/hapus")
-@staf_wajib
+@super_wajib
 def program_hapus(pid):
+    kunci_program(pid)
     p = _program(pid)
     audit("Hapus program", p.judul)
+    reset_progres_program(p.id, hapus=True)
     Soal.query.filter_by(program_id=p.id).delete()
     db.session.delete(p)
     db.session.commit()
-    flash("Program dihapus.", "ok")
+    flash("Program, progres peserta, dan jam belajar dari program ini dihapus.", "ok")
     return redirect(url_for("admin.program_list"))
 
 
 @bp.post("/program/<pid>/hadir/<nik>")
 @staf_wajib
 def tandai(pid, nik):
+    kunci_program(pid)
     p = _program(pid)
     db.session.get(Pengguna, nik) or abort(404)
     if tandai_hadir(nik, p, "admin"):
@@ -194,10 +227,14 @@ def tandai(pid, nik):
 @bp.post("/program/<pid>/reset/<nik>/<jenis>")
 @staf_wajib
 def reset_tes(pid, nik, jenis):
+    kunci_program(pid)
     p = _program(pid)
     if jenis not in ("pre", "post"):
         abort(400)
     Hasil.query.filter_by(nik=nik, program_id=pid, jenis=jenis).delete()
+    if is_super(g.user):
+        Jam.query.filter_by(nik=nik, jenis="tes", ref_id=f"{pid}:{jenis}").delete()
+    penanda_hapus(f"mulai_{nik}_{pid}_{jenis}")
     if jenis == "post":  # sertifikat dari nilai yang direset ikut dibatalkan; nomor baru terbit bila lulus lagi
         sertifikat.batalkan_karena_reset(nik, pid)
     audit("Reset nilai tes", f"{jenis}-test · NIK {nik} · {p.judul}")
@@ -218,6 +255,8 @@ def jawaban(pid, nik):
 @bp.route("/program/<pid>/soal/<qid>", methods=["GET", "POST"])
 @staf_wajib
 def soal(pid, qid):
+    if request.method == "POST":
+        kunci_program(pid)
     p = _program(pid)
     q = Soal(id="", program_id=p.id, tes="keduanya", teks="",
              urutan=Soal.query.filter_by(program_id=p.id).count() + 1) if qid == "baru" else db.session.get(Soal, qid)
@@ -252,12 +291,50 @@ def soal(pid, qid):
 @bp.post("/program/<pid>/soal/<qid>/hapus")
 @staf_wajib
 def soal_hapus(pid, qid):
+    kunci_program(pid)
     q = db.session.get(Soal, qid)
     if q and q.program_id == pid:
         audit("Hapus soal", q.teks[:80])
         db.session.delete(q)
         db.session.commit()
         flash("Soal dihapus.", "ok")
+    return redirect(url_for("admin.program", pid=pid, tab="soal"))
+
+
+@bp.get("/program/<pid>/soal/template.xlsx")
+@staf_wajib
+def soal_template(pid):
+    _program(pid)
+    return send_file(impor_soal.template_excel(), as_attachment=True, download_name="Template_Impor_Soal.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.post("/program/<pid>/soal/impor")
+@staf_wajib
+def soal_impor(pid):
+    _program(pid)
+    try:
+        rows = impor_soal.baca_excel(request.files.get("file_soal"))
+    except Gagal as e:
+        flash(str(e), "err")
+    else:
+        kunci_program(pid)
+        p = _program(pid)
+        bank = Soal.query.filter_by(program_id=p.id).all()
+        bidang = tuple(rows[0])
+        sudah = {tuple(getattr(q, k) or "" for k in bidang) for q in bank}
+        urut = max((q.urutan or 0 for q in bank), default=0)
+        jumlah = 0
+        for row in rows:
+            isi = tuple(row.values())
+            if isi in sudah:
+                continue
+            sudah.add(isi)
+            jumlah += 1
+            db.session.add(Soal(id=id_baru("q"), program_id=p.id, urutan=urut + jumlah, **row))
+        audit("Impor soal Excel", f"{p.judul} · {jumlah} soal ditambahkan")
+        db.session.commit()
+        flash(f"{jumlah} soal ditambahkan. {len(rows) - jumlah} baris identik dilewati.", "ok")
     return redirect(url_for("admin.program", pid=pid, tab="soal"))
 
 
@@ -291,6 +368,7 @@ def soal_ai(pid):
 @bp.post("/program/<pid>/ai/simpan")
 @staf_wajib
 def soal_ai_simpan(pid):
+    kunci_program(pid)
     p = _program(pid)
     draf = json_aman(penanda_ambil(_kunci_draf(pid)), None)
     if not draf:
@@ -432,9 +510,15 @@ def simpan_pengguna(d, baru, aktor):
     aktif = bool(d.get("aktif"))
     if ada and ada.nik == aktor.nik and (pr != peran(aktor) or not aktif):
         raise Gagal("Anda tidak dapat menurunkan peran atau menonaktifkan akun sendiri.")
-    u = ada or Pengguna(nik=nik, dibuat=sekarang(), sesi_ver=1)
+    u = ada or Pengguna(nik=nik, tingkat_bod="", dibuat=sekarang(), sesi_ver=secrets.randbelow(1_000_000_000) + 1000)
     ganti_nama = bool(ada) and (ada.nama != d["nama"].strip() or (ada.unit or "") != (d.get("unit") or "").strip())
-    u.nama, u.unit, u.jabatan, u.peran = d["nama"].strip(), (d.get("unit") or "").strip(), d.get("jabatan") or "", pr
+    u.nama, u.unit, u.peran = d["nama"].strip(), (d.get("unit") or "").strip(), pr
+    for kolom, label in (("jabatan", "Jabatan"), ("tingkat_bod", "Tingkat BOD")):
+        if kolom in d:
+            nilai = (d[kolom] or "").strip()
+            if len(nilai) > 80:
+                raise Gagal(f"{label} maksimal 80 karakter.")
+            setattr(u, kolom, nilai)
     if ganti_nama:
         sertifikat.perbarui_data_pengguna(u)  # PDF sertifikat dibuat ulang dengan nama baru
     if ada and ada.aktif and not aktif:
@@ -483,42 +567,156 @@ def pengguna():
             u = db.session.get(Pengguna, request.args["edit"]) or abort(404)
             if not boleh_kelola(u):
                 abort(403)
-            edit = {"nik": u.nik, "nama": u.nama, "unit": u.unit, "jabatan": u.jabatan, "peran": peran(u),
+            edit = {"nik": u.nik, "nama": u.nama, "unit": u.unit, "jabatan": u.jabatan, "tingkat_bod": u.tingkat_bod, "peran": peran(u),
                     "aktif": _cek(u.aktif)}
     q = request.args.get("q", "").strip().lower()
     semua = Pengguna.query.order_by(Pengguna.nama).all()
-    rows = [u for u in semua if not q or q in " ".join([u.nama, u.nik, u.unit or ""]).lower()]
+    rows = [u for u in semua if not q or q in " ".join([u.nama, u.nik, u.unit or "", u.jabatan or "", u.tingkat_bod or ""]).lower()]
     hitung = {k: sum(1 for u in semua if peran(u) == k) for k in ("superadmin", "manager", "peserta")}
     return render_template("admin/pengguna.html", rows=rows, hitung=hitung, edit=edit, baru=baru, err=err,
                            q=request.args.get("q", ""), boleh_kelola=boleh_kelola, peran=peran,
-                           jabatan=cfg_publik()["jabatan"])
+                           pilihan_bod=cfg_publik()["jabatan"])
+
+
+HEADER_PENGGUNA = ("NIK", "Nama Lengkap", "Jabatan", "Unit Kerja", "Tingkat BOD", "Peran", "Aktif", "Password Awal")
+KOLOM_PENGGUNA = ("nik", "nama", "jabatan", "unit", "tingkat_bod", "peran", "aktif", "password_awal")
+ALIAS_KOLOM_PENGGUNA = dict(zip((x.lower() for x in HEADER_PENGGUNA), KOLOM_PENGGUNA))
+ALIAS_KOLOM_PENGGUNA.update({x: x for x in KOLOM_PENGGUNA})
+ALIAS_KOLOM_PENGGUNA.update({"password": "password_awal", "tingkat jabatan": "tingkat_bod", "bod": "tingkat_bod"})
+PERAN_IMPOR = {**{label.casefold(): k for k, label in PERAN.items()}, **{k: k for k in PERAN},
+              "admin": "superadmin", "manajer": "manager", "manager risk": "manager"}
+
+
+@bp.get("/pengguna/template.csv")
+@super_wajib
+def pengguna_template():
+    return _csv("Template_Impor_Karyawan_LMS.csv", HEADER_PENGGUNA, [["", "", "", "", "", "", "TRUE", ""]])
+
+
+def _data_impor_pengguna(r):
+    pr = PERAN_IMPOR.get(r.get("peran", "").casefold() or "pengguna")
+    if pr is None:
+        raise Gagal("Peran harus Superadmin, Manajer Risiko, atau Pengguna.")
+    aktif = r.get("aktif", "").upper() or "TRUE"
+    if aktif not in ("TRUE", "FALSE", "1", "0", "YA", "TIDAK", "Y", "N"):
+        raise Gagal("Isi Aktif dengan TRUE atau FALSE.")
+    for kolom, batas in (("nik", 40), ("nama", 160), ("unit", 160), ("jabatan", 80), ("tingkat_bod", 80), ("password_awal", 120)):
+        if len(r.get(kolom, "")) > batas:
+            raise Gagal(f"Kolom {HEADER_PENGGUNA[KOLOM_PENGGUNA.index(kolom)]} maksimal {batas} karakter.")
+    return {**r, "peran": pr, "password": r.get("password_awal"),
+            "aktif": aktif in ("TRUE", "1", "YA", "Y")}
 
 
 @bp.post("/pengguna/impor")
 @super_wajib
 def pengguna_impor():
     f = request.files.get("csv")
+    tujuan = url_for("admin.pengguna")
     if not f or not f.filename:
         flash("Pilih file CSV.", "err")
-        return redirect(url_for("admin.pengguna"))
-    teks = f.read().decode("utf-8-sig", errors="replace")
-    contoh = teks[:2000]
-    delim = ";" if contoh.count(";") > contoh.count(",") else ","
+        return redirect(tujuan)
+
+    try:
+        teks = f.read().decode("utf-8-sig")
+        header = teks.partition("\n")[0]
+        delim = ";" if header.count(";") > header.count(",") else ","
+        pembaca = csv.reader(io.StringIO(teks, newline=""), delimiter=delim, strict=True)
+        judul = [k.strip().casefold() for k in next(pembaca, [])]
+        kolom = [ALIAS_KOLOM_PENGGUNA.get(k) for k in judul]
+        format_lama = "unit" in judul and "unit kerja" not in judul and "tingkat_bod" not in kolom
+        terpakai = [k for k in kolom if k]
+        if not {"nik", "nama"}.issubset(terpakai) or len(terpakai) != len(set(terpakai)):
+            raise Gagal("Judul kolom CSV tidak valid. Gunakan template dari menu Pengguna.")
+    except (UnicodeDecodeError, csv.Error, Gagal):
+        flash("File CSV tidak dapat dibaca. Gunakan template LMS dan simpan sebagai CSV UTF-8.", "err")
+        return redirect(tujuan)
+
     ok, gagal = 0, []
-    for i, r in enumerate(csv.DictReader(io.StringIO(teks), delimiter=delim), start=2):
-        r = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items()}
-        d = {"nik": r.get("nik"), "nama": r.get("nama"), "unit": r.get("unit"), "jabatan": r.get("jabatan"),
-             "peran": r.get("peran") or "peserta", "password": r.get("password_awal") or r.get("password"),
-             "aktif": r.get("aktif", "TRUE").upper() not in ("FALSE", "0", "TIDAK", "N")}
-        try:
-            with db.session.begin_nested():
-                simpan_pengguna(d, not db.session.get(Pengguna, d["nik"] or ""), g.user)
-            ok += 1
-        except Gagal as e:
-            gagal.append(f"baris {i}: {e}")
+    pilihan_bod = cfg_publik()["jabatan"] if format_lama else []
+    try:
+        for values in pembaca:
+            i = pembaca.line_num
+            if not any(v.strip() for v in values):
+                continue
+            try:
+                if len(values) > len(kolom):
+                    raise Gagal("Jumlah kolom melebihi judul kolom CSV.")
+                r = {k: v.strip() for k, v in zip(kolom, values) if k}
+                if r.get("aktif", "").upper() == "TRUE" and not any(v for k, v in r.items() if k != "aktif"):
+                    continue  # baris kosong bawaan template
+                if format_lama and r.get("jabatan"):
+                    _, tingkat_bod = pisahkan_jabatan_lama(r["jabatan"], pilihan_bod)
+                    if tingkat_bod:
+                        r["tingkat_bod"] = tingkat_bod
+                        del r["jabatan"]
+                d = _data_impor_pengguna(r)
+                with db.session.begin_nested():
+                    simpan_pengguna(d, not db.session.get(Pengguna, d.get("nik", "")), g.user)
+                ok += 1
+            except Gagal as e:
+                gagal.append(f"baris {i}: {e}")
+    except csv.Error:
+        gagal.append(f"baris {pembaca.line_num}: format CSV rusak. Pembacaan dihentikan.")
     audit("Impor pengguna CSV", f"{ok} berhasil, {len(gagal)} gagal")
     db.session.commit()
     flash(f"{ok} pengguna diimpor." + (f" Gagal: {'; '.join(gagal[:10])}" if gagal else ""), "ok" if not gagal else "err")
+    return redirect(tujuan)
+
+
+def _hapus_akun(nik_list):
+    for awal in range(0, len(nik_list), 500):
+        batch = nik_list[awal:awal + 500]
+        for model in (Hasil, Kehadiran, Jam, RAJawaban):
+            model.query.filter(model.nik.in_(batch)).delete(synchronize_session=False)
+        # Nomor dan kode sertifikat tetap tercatat untuk verifikasi dan tidak ikut akun baru dengan NIK sama.
+        Sertifikat.query.filter(Sertifikat.nik.in_(batch)).update(
+            {Sertifikat.nik: None, Sertifikat.batal: True, Sertifikat.alasan_batal: "Akun pengguna dihapus"},
+            synchronize_session=False,
+        )
+        Pengguna.query.filter(Pengguna.nik.in_(batch)).delete(synchronize_session=False)
+
+    nik_set = set(nik_list)
+    for penanda in Penanda.query:
+        kunci = penanda.kunci
+        for awalan in ("ra_mulai_", "gagal_", "kode_", "mulai_", "ai_draf_"):
+            if not kunci.startswith(awalan):
+                continue
+            pemilik = kunci[len(awalan):]
+            if awalan == "mulai_":
+                pemilik = pemilik.rsplit("_", 2)[0]
+            elif awalan == "ai_draf_":
+                pemilik = pemilik.rsplit("_", 1)[0]
+            if pemilik in nik_set:
+                db.session.delete(penanda)
+            break
+
+
+@bp.post("/pengguna/hapus")
+@super_wajib
+def pengguna_hapus():
+    nik = request.form.get("nik", "")
+    u = db.session.get(Pengguna, nik) or abort(404)
+    if u.nik == g.user.nik:
+        abort(403)
+    audit("Hapus pengguna", f"NIK {u.nik} · {u.nama}")
+    _hapus_akun([u.nik])
+    db.session.commit()
+    flash("Akun pengguna dan riwayat belajarnya dihapus.", "ok")
+    return redirect(url_for("admin.pengguna"))
+
+
+@bp.post("/pengguna/hapus-semua-karyawan")
+@super_wajib
+def pengguna_hapus_semua():
+    if request.form.get("konfirmasi") != "HAPUS KARYAWAN":
+        flash("Ketik HAPUS KARYAWAN untuk mengonfirmasi.", "err")
+        return redirect(url_for("admin.pengguna"))
+    nik_list = [u.nik for u in Pengguna.query if peran(u) in ("manager", "peserta")]
+    if nik_list:
+        _hapus_akun(nik_list)
+        audit("Hapus seluruh karyawan", f"{len(nik_list)} akun Pengguna dan Manajer Risiko")
+        db.session.commit()
+    flash(f"{len(nik_list)} akun karyawan dan riwayat belajarnya dihapus.", "ok")
     return redirect(url_for("admin.pengguna"))
 
 
@@ -531,8 +729,8 @@ def ra():
     d = ra_laporan(request.args.get("periode"))
     if request.args.get("format") == "csv":
         dims = sorted({k for h in d["hasil"] for k in h["dimensi"]})
-        return _csv(f"risk-awareness-{d['periode']}.csv", ["NIK", "Nama", "Unit", "Jabatan", "Skor", "Level", "Waktu"] + dims,
-                    [[h["nik"], h["nama"], h["unit"], h["jabatan"], h["skor"], h["level"], h["waktu"]] +
+        return _csv(f"risk-awareness-{d['periode']}.csv", ["NIK", "Nama", "Unit", "Jabatan", "Tingkat BOD", "Skor", "Level", "Waktu"] + dims,
+                    [[h["nik"], h["nama"], h["unit"], h["jabatan"], h["tingkat_bod"], h["skor"], h["level"], h["waktu"]] +
                      [h["dimensi"].get(k, "") for k in dims] for h in d["hasil"]])
     edit = None
     if request.args.get("edit"):
@@ -730,7 +928,7 @@ def pengumuman_hapus(nid):
 def sertifikat_list():
     q = request.args.get("q", "").strip().lower()
     semua = Sertifikat.query.order_by(Sertifikat.dibuat.desc()).all()
-    rows = [s for s in semua if not q or q in " ".join([s.no, s.nama or "", s.nik, s.unit or "", s.program or "", s.kode]).lower()]
+    rows = [s for s in semua if not q or q in " ".join([s.no, s.nama or "", s.nik or "", s.unit or "", s.program or "", s.kode]).lower()]
     if request.args.get("format") == "csv":
         return _csv("sertifikat.csv", ["Nomor", "Kode verifikasi", "NIK", "Nama", "Unit kerja", "Program", "Nilai", "KKM",
                                        "Tanggal terbit", "Status", "Alasan batal"],
@@ -763,6 +961,9 @@ def sertifikat_batal():
 @staf_wajib
 def sertifikat_pulihkan():
     s = _sert(request.form.get("no", ""))
+    if s.nik is None:
+        flash("Sertifikat dari akun yang sudah dihapus tidak dapat dipulihkan.", "err")
+        return redirect(url_for("admin.sertifikat_list"))
     lain = Sertifikat.query.filter(Sertifikat.nik == s.nik, Sertifikat.program_id == s.program_id,
                                    Sertifikat.batal.is_(False), Sertifikat.no != s.no).first()
     if lain:

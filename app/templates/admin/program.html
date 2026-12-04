@@ -24,14 +24,30 @@
   <label for="sLok">Lokasi atau catatan</label><input id="sLok" name="sesi_lokasi" value="{{ p.sesi_lokasi or '' }}">
   <p class="small mut">Pengguna memasukkan kode kehadiran saat sesi; durasi sesi otomatis masuk ke jam pembelajaran. Kosongkan kode bila kehadiran ditandai manual.</p>
   {% if err %}<p class="err">{{ err }}</p>{% endif %}
-  <div class="row" style="margin-top:18px"><button type="submit">Simpan program</button>{% if not baru %}<button type="submit" class="dang" form="fHapusProg">Hapus program</button>{% endif %}</div>
+  <div class="row" style="margin-top:18px"><button type="submit">Simpan program</button></div>
 </form>
-{% if not baru %}<form method="post" id="fHapusProg" action="{{ url_for('admin.program_hapus', pid=p.id) }}" data-konfirmasi="Hapus program &quot;{{ p.judul }}&quot; beserta seluruh soalnya?">{{ m.csrf() }}</form>{% endif %}
+{% if not baru and is_super %}
+<section class="card">
+  <h3>Reset atau hapus program</h3>
+  <p class="small mut">Kedua tindakan menghapus nilai, kehadiran, serta jam belajar tes dan sesi untuk seluruh peserta. Sertifikat yang sudah terbit dibatalkan. Reset mempertahankan program dan bank soal agar peserta dapat mengulang.</p>
+  <div class="row">
+    {{ m.tombol_post(url_for('admin.program_reset', pid=p.id), 'Reset progres seluruh peserta', 'dang', 'Reset nilai, kehadiran, dan jam tes serta sesi seluruh peserta? Sertifikat program akan dibatalkan.') }}
+    {{ m.tombol_post(url_for('admin.program_hapus', pid=p.id), 'Hapus program', 'dang', 'Hapus program ' ~ p.judul ~ ', seluruh soal, progres peserta, dan jam belajar program? Sertifikat program akan dibatalkan.') }}
+  </div>
+</section>
+{% endif %}
 
 {% elif tab == 'soal' %}
 {% set lab = {'keduanya': 'Pre & post', 'pre': 'Pre saja', 'post': 'Post saja'} %}
 <div class="row between"><p class="mut" style="margin:0">{{ soal|length }} soal · urutan pilihan jawaban diacak untuk tiap pengguna</p>
   <div class="row">{% if ai_aktif %}<a class="btn sec" href="{{ url_for('admin.soal_ai', pid=p.id) }}">✦ Buat dengan AI</a>{% endif %}<a class="btn acc" href="{{ url_for('admin.soal', pid=p.id, qid='baru') }}">+ Tambah soal</a></div></div>
+<form method="post" enctype="multipart/form-data" class="card" action="{{ url_for('admin.soal_impor', pid=p.id) }}">
+  {{ m.csrf() }}
+  <div class="row between"><h3>Impor soal dari Excel</h3><a class="btn ghost" href="{{ url_for('admin.soal_template', pid=p.id) }}">Unduh template Excel</a></div>
+  <p class="small mut">Isi lembar Soal dengan pertanyaan, pilihan A–E, kunci jawaban, tahap tes, dan pembahasan. Baris identik dilewati. Maksimal 1.000 soal dan 5 MB.</p>
+  <label for="fileSoal">File Excel (.xlsx)</label>
+  <div class="row"><input id="fileSoal" name="file_soal" type="file" accept=".xlsx" required><button type="submit" class="sec">Impor soal</button></div>
+</form>
 {% if not ai_aktif %}<p class="small mut" style="margin:0">Pembuat soal AI belum aktif. {{ 'Isi kunci API di menu Pengaturan.' if is_super else 'Minta Superadmin mengisi kunci API di menu Pengaturan.' }}</p>{% endif %}
 <div class="card">
 {% for q in soal %}

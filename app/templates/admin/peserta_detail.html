@@ -4,12 +4,18 @@
 {% block subjudul %}{{ u.nama }}{% endblock %}
 {% block content %}
 <div><a class="btn ghost" href="{{ url_for('admin.peserta') }}">{{ m.ico('back', 16) }} Semua peserta</a></div>
-<div class="card"><div class="row"><div class="av">{{ u.nama|inisial }}</div><div><h2>{{ u.nama }}</h2><p class="mut small" style="margin:2px 0 0">NIK {{ u.nik }} · {{ u.unit }} · {{ u.jabatan }}</p></div></div>
+<div class="card"><div class="row"><div class="av">{{ u.nama|inisial }}</div><div><h2>{{ u.nama }}</h2><p class="mut small" style="margin:2px 0 0">NIK {{ u.nik }} · {{ u.unit }}{% if u.jabatan %} · {{ u.jabatan }}{% endif %}{% if u.tingkat_bod %} · {{ u.tingkat_bod }}{% endif %}</p></div></div>
   <div class="kpis" style="margin-top:18px">{{ m.kpi(jam.per_jenis.total|jam, 'Total jam') }}{{ m.kpi(program|length, 'Program diikuti') }}</div>
   <h3 style="margin:22px 0 10px">Nilai program</h3><div class="tbl"><table><thead><tr><th>Program</th><th class="num">Pre</th><th>Hadir</th><th class="num">Post</th></tr></thead><tbody>
   {% for p, x in program %}<tr><td>{{ p.judul if p else '(program dihapus)' }}</td><td class="num">{{ x.pre.nilai if x.pre else '–' }}</td><td>{% if x.hadir %}{{ x.hadir.waktu|tgl(false) }}{{ ' (manual)' if x.hadir.cara == 'admin' }}{% else %}–{% endif %}</td><td class="num">{{ x.post.nilai if x.post else '–' }}</td></tr>
   {% else %}<tr><td colspan="4" class="mut">Belum ada.</td></tr>{% endfor %}</tbody></table></div>
   <h3 style="margin:22px 0 10px">Jam per bulan</h3>{{ m.tabel_jam(jam.per_bulan) }}
-  <h3 style="margin:22px 0 10px">Aktivitas</h3>{{ m.tabel_akt(jam.aktivitas) }}
+  <div class="row between" style="margin:22px 0 10px">
+    <h3>Aktivitas</h3>
+    {% if is_super and jam.aktivitas|selectattr('jenis', 'equalto', 'baca')|list %}
+      {{ m.tombol_post(url_for('admin.jam_materi_hapus', nik=u.nik), 'Hapus semua jam buku dan video', 'dang', 'Hapus seluruh riwayat jam buku dan video untuk ' ~ u.nama ~ '?') }}
+    {% endif %}
+  </div>
+  {{ m.tabel_akt(jam.aktivitas, u.nik if is_super else none) }}
 </div>
 {% endblock %}

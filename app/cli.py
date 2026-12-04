@@ -11,7 +11,7 @@ import click
 from .extensions import db
 from .models import (Audit, Buku, Hasil, Jam, Kehadiran, Pengaturan, Pengguna, Program, RAJawaban, RAPernyataan,
                      Soal)
-from .util import CFG_DEFAULT, sekarang
+from .util import CFG_DEFAULT, cfg_publik, pisahkan_jabatan_lama, sekarang
 
 BENAR = ("TRUE", "YA", "1", "Y")
 
@@ -32,10 +32,10 @@ def seed():
         for k, v in CFG_DEFAULT.items():
             db.session.add(Pengaturan(kunci=k, nilai=v))
     if not Pengguna.query.first():
-        db.session.add(Pengguna(nik="admin", nama="Superadmin LMS", unit="Manajemen Risiko", jabatan="Lainnya",
+        db.session.add(Pengguna(nik="admin", nama="Superadmin LMS", unit="Manajemen Risiko", tingkat_bod="Lainnya",
                                 peran="superadmin", aktif=True, password_awal="GantiSegera2026", harus_ganti=True,
                                 dibuat=sekarang(), pw_awal_tgl=sekarang()))
-        db.session.add(Pengguna(nik="12345", nama="Contoh Karyawan", unit="Operasional", jabatan="BOD-4",
+        db.session.add(Pengguna(nik="12345", nama="Contoh Karyawan", unit="Operasional", tingkat_bod="BOD-4",
                                 peran="peserta", aktif=True, password_awal="Belajar2026", harus_ganti=True,
                                 dibuat=sekarang(), pw_awal_tgl=sekarang()))
     if not Buku.query.first():
@@ -115,8 +115,17 @@ def impor(folder):
         db.session.flush()
         laporan[nama] = n
 
+    pilihan_bod = cfg_publik()["jabatan"]
+
+    def profil(r):
+        jabatan = r.get("jabatan", "")
+        if "tingkat_bod" in r:
+            return {"jabatan": jabatan, "tingkat_bod": r["tingkat_bod"]}
+        jabatan, tingkat_bod = pisahkan_jabatan_lama(jabatan, pilihan_bod)
+        return {"jabatan": jabatan, "tingkat_bod": tingkat_bod}
+
     masuk("Pengguna", Pengguna, "nik", lambda r: dict(
-        nik=r["nik"], nama=r.get("nama", ""), unit=r.get("unit", ""), jabatan=r.get("jabatan", ""),
+        nik=r["nik"], nama=r.get("nama", ""), unit=r.get("unit", ""), **profil(r),
         peran=r.get("peran", "peserta"), aktif=_b(r.get("aktif")), password_awal=r.get("password_awal", ""),
         password_hash=r.get("password_hash", ""), salt=r.get("salt", ""), harus_ganti=_b(r.get("harus_ganti")),
         dibuat=r.get("dibuat", ""), login_terakhir=r.get("login_terakhir", ""), pw_diganti=r.get("pw_diganti", ""),

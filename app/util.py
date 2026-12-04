@@ -55,6 +55,15 @@ def hari_ini():
     return kini().strftime("%Y-%m-%d")
 
 
+def pisahkan_jabatan_lama(jabatan, pilihan_bod):
+    jabatan = jabatan or ""
+    nilai = jabatan.strip()
+    if nilai and (re.fullmatch(r"BOD\s*-\s*\d+", nilai, re.IGNORECASE)
+                  or nilai.casefold() in {p.casefold() for p in pilihan_bod}):
+        return "", nilai
+    return jabatan, ""
+
+
 def bulan_ini():
     return kini().strftime("%Y-%m")
 

@@ -3,7 +3,8 @@
 {% block judul %}{{ 'Pre-test' if jenis == 'pre' else 'Post-test' }}{% endblock %}
 {% block subjudul %}{{ p.judul }}{% endblock %}
 {% block content %}
-<form method="post" class="card" id="fTes" style="max-width:860px" data-draf="tes-{{ g.user.nik }}-{{ p.id }}-{{ jenis }}" data-konfirmasi="Kirim jawaban? Jawaban tidak bisa diubah setelah dikirim." data-konfirmasi-kosong="Masih ada soal yang belum dijawab. Tetap kirim?">{{ m.csrf() }}
+<form method="post" class="card" id="fTes" style="max-width:860px" data-draf="tes-{{ g.user.nik }}-{{ p.id }}-{{ jenis }}-{{ sesi }}" data-konfirmasi="Kirim jawaban? Jawaban tidak bisa diubah setelah dikirim." data-konfirmasi-kosong="Masih ada soal yang belum dijawab. Tetap kirim?">{{ m.csrf() }}
+  <input type="hidden" name="sesi_tes" value="{{ sesi }}">
   <div class="row between"><div><p class="mut small" style="margin:0">{{ 'Pre-test' if jenis == 'pre' else 'Post-test' }}</p><h2>{{ p.judul }}</h2></div><span class="tag run" id="nTerjawab">0 dari {{ qs|length }} terjawab</span></div>
   <div class="prog" style="margin-top:14px"><i id="progTes" style="width:0%"></i></div>
   <div class="pills">{% for q in qs %}<button type="button" data-ke="{{ loop.index0 }}" aria-label="Soal {{ loop.index }}">{{ loop.index }}</button>{% endfor %}</div>

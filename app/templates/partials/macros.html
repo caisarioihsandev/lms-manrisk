@@ -60,10 +60,19 @@
 {% else %}<tr><td colspan="5" class="mut">Belum ada aktivitas.</td></tr>{% endfor %}</tbody></table></div>
 {%- endmacro %}
 
-{% macro tabel_akt(akt) -%}
-<div class="tbl"><table class="stack"><thead><tr><th>Kegiatan</th><th>Jenis</th><th class="num">Durasi</th><th>Terakhir</th></tr></thead><tbody>
-{% for x in akt %}<tr><td data-l="Kegiatan">{{ x.judul }}</td><td data-l="Jenis">{{ JENIS[x.jenis][0] if x.jenis in JENIS else x.jenis }}</td><td class="num" data-l="Durasi">{{ x.detik|dur }}</td><td data-l="Terakhir">{{ x.terakhir|tgl }}</td></tr>
-{% else %}<tr><td colspan="4" class="mut">Belum ada aktivitas.</td></tr>{% endfor %}</tbody></table></div>
+{% macro tabel_akt(akt, nik=none) -%}
+<div class="tbl"><table class="stack"><thead><tr><th>Kegiatan</th><th>Jenis</th><th class="num">Durasi</th><th>Terakhir</th>{% if nik %}<th>Aksi</th>{% endif %}</tr></thead><tbody>
+{% for x in akt %}<tr><td data-l="Kegiatan">{{ x.judul }}</td><td data-l="Jenis">{{ JENIS[x.jenis][0] if x.jenis in JENIS else x.jenis }}</td><td class="num" data-l="Durasi">{{ x.detik|dur }}</td><td data-l="Terakhir">{{ x.terakhir|tgl }}</td>
+{% if nik %}<td data-l="Aksi">
+  {% if x.jenis == 'baca' %}
+  <form method="post" action="{{ url_for('admin.jam_materi_hapus', nik=nik) }}" data-konfirmasi="Hapus jam belajar untuk materi {{ x.judul }}?">
+    {{ csrf() }}
+    <input type="hidden" name="ref" value="{{ x.ref }}">
+    <button type="submit" class="ghost" style="color:var(--bad)">Hapus jam</button>
+  </form>
+  {% endif %}
+</td>{% endif %}</tr>
+{% else %}<tr><td colspan="{{ 5 if nik else 4 }}" class="mut">Belum ada aktivitas.</td></tr>{% endfor %}</tbody></table></div>
 {%- endmacro %}
 
 {% macro lvl_tag(l) -%}

@@ -6,11 +6,17 @@
 {% if edit %}{% set e = edit %}
 <form method="post" class="card" id="fUser">{{ m.csrf() }}<input type="hidden" name="baru" value="{{ '1' if baru else '0' }}">
   <h2>{{ 'Pengguna baru' if baru else 'Ubah pengguna' }}</h2>
-  <div class="two"><div><label for="uNik">NIK</label><input id="uNik" name="nik" required value="{{ e.nik or '' }}" {{ '' if baru else 'readonly' }}></div><div><label for="uNama">Nama lengkap</label><input id="uNama" name="nama" required value="{{ e.nama or '' }}"></div>
-    <div><label for="uUnit">Unit kerja</label><input id="uUnit" name="unit" value="{{ e.unit or '' }}"></div><div><label for="uJab">Tingkat jabatan</label><select id="uJab" name="jabatan">{% for j in jabatan %}<option {{ 'selected' if e.jabatan == j }}>{{ j }}</option>{% endfor %}</select></div>
+  <div class="two"><div><label for="uNik">NIK</label><input id="uNik" name="nik" required value="{{ e.nik or '' }}" {{ '' if baru else 'readonly' }}></div><div><label for="uNama">Nama Lengkap</label><input id="uNama" name="nama" required value="{{ e.nama or '' }}"></div>
+    <div><label for="uJab">Jabatan</label><input id="uJab" name="jabatan" maxlength="80" value="{{ e.jabatan or '' }}"></div>
+    <div><label for="uUnit">Unit Kerja</label><input id="uUnit" name="unit" value="{{ e.unit or '' }}"></div>
+    <div><label for="uBod">Tingkat BOD</label><select id="uBod" name="tingkat_bod">
+      <option value="">Pilih tingkat BOD</option>
+      {% if e.tingkat_bod and e.tingkat_bod not in pilihan_bod %}<option selected>{{ e.tingkat_bod }}</option>{% endif %}
+      {% for bod in pilihan_bod %}<option {{ 'selected' if e.tingkat_bod == bod }}>{{ bod }}</option>{% endfor %}
+    </select></div>
     <div><label for="uPeran">Peran</label><select id="uPeran" name="peran">{% for k in (PERAN.keys() if is_super else ['peserta']) %}<option value="{{ k }}" {{ 'selected' if (e.peran or 'peserta') == k }}>{{ PERAN[k] }}</option>{% endfor %}</select></div>
-    <div><label for="uPw">{{ 'Password awal' if baru else 'Reset password (kosongkan jika tidak diubah)' }}</label><input id="uPw" name="password" {{ 'required' if baru }} minlength="6" autocomplete="off"></div></div>
   <label class="chk" style="margin-top:14px"><input type="checkbox" name="aktif" {{ 'checked' if e.aktif }}>Akun aktif</label>
+    <div><label for="uPw">{{ 'Password awal' if baru else 'Reset password (kosongkan jika tidak diubah)' }}</label><input id="uPw" name="password" {{ 'required' if baru }} minlength="6" autocomplete="off"></div></div>
   <p class="small mut">{{ 'Superadmin: semua akses. Manajer Risiko: kelola program, buku, dan akun Pengguna. Pengguna: membaca buku, Learning Risiko, dan ganti password.' if is_super else 'Sebagai Manajer Risiko, Anda dapat menambah dan mengubah akun dengan peran Pengguna.' }} Pengguna wajib membuat password pribadi saat login pertama.</p>
   {% if err %}<p class="err">{{ err }}</p>{% endif %}
   <div class="row" style="margin-top:18px"><button type="submit">Simpan</button><a class="btn sec" href="{{ url_for('admin.pengguna') }}">Batal</a></div>
@@ -20,16 +26,31 @@
 <div class="row between"><form method="get"><input name="q" placeholder="Cari nama, NIK, unit…" value="{{ q }}" aria-label="Cari pengguna" style="max-width:320px"></form><a class="btn acc" href="{{ url_for('admin.pengguna', baru=1) }}">+ Tambah pengguna</a></div>
 {% if is_super %}
 <form method="post" action="{{ url_for('admin.pengguna_impor') }}" enctype="multipart/form-data" class="card row between">{{ m.csrf() }}
-  <div style="flex:1 1 320px"><b>Impor banyak karyawan dari CSV</b><p class="small mut" style="margin:4px 0 0">Kolom: nik, nama, unit, jabatan, peran (peserta / manager / superadmin), aktif (TRUE/FALSE), password_awal. NIK yang sudah ada akan diperbarui.</p></div>
-  <div class="row"><input type="file" name="csv" accept=".csv,text/csv" required style="max-width:260px"><button type="submit" class="sec">Impor</button></div></form>
+  <div style="flex:1 1 320px"><b>Impor banyak karyawan dari CSV</b><p class="small mut" style="margin:4px 0 0">Isi NIK, Nama Lengkap, Jabatan, Unit Kerja, Tingkat BOD (misalnya BOD-3), Peran (Superadmin, Manajer Risiko, atau Pengguna), Aktif (TRUE/FALSE), dan Password Awal. NIK yang sudah terdaftar akan diperbarui. Kosongkan Password Awal untuk mempertahankan password akun yang sudah ada.</p></div>
+  <div class="row"><a class="btn ghost" href="{{ url_for('admin.pengguna_template') }}">Unduh template CSV</a><input type="file" name="csv" accept=".csv,text/csv" required style="max-width:260px"><button type="submit" class="sec">Impor</button></div></form>
 {% endif %}
-<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>Nama</th><th>NIK</th><th>Unit</th><th>Peran</th><th>Status</th><th>Login terakhir</th></tr></thead><tbody>
+<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>NIK</th><th>Nama Lengkap</th><th>Jabatan</th><th>Unit Kerja</th><th>Tingkat BOD</th><th>Peran</th><th>Status</th><th>Login terakhir</th>{% if is_super %}<th>Aksi</th>{% endif %}</tr></thead><tbody>
 {% for u in rows %}{% set ok = boleh_kelola(u) %}{% set pr = peran(u) %}
 <tr class="{{ 'click' if ok }}" {% if ok %}data-href="{{ url_for('admin.pengguna', edit=u.nik) }}"{% endif %}>
-  <td data-l="Nama">{% if ok %}<a class="rowlink" href="{{ url_for('admin.pengguna', edit=u.nik) }}"><b>{{ u.nama }}</b></a>{% else %}<b>{{ u.nama }}</b> <span class="lock">· hanya Superadmin</span>{% endif %}</td>
-  <td data-l="NIK">{{ u.nik }}</td><td data-l="Unit">{{ u.unit }}</td>
+  <td data-l="NIK">{{ u.nik }}</td>
+  <td data-l="Nama Lengkap">{% if ok %}<a class="rowlink" href="{{ url_for('admin.pengguna', edit=u.nik) }}"><b>{{ u.nama }}</b></a>{% else %}<b>{{ u.nama }}</b> <span class="lock">· hanya Superadmin</span>{% endif %}</td>
+  <td data-l="Jabatan">{{ u.jabatan or "–" }}</td><td data-l="Unit Kerja">{{ u.unit }}</td><td data-l="Tingkat BOD">{{ u.tingkat_bod or "–" }}</td>
   <td data-l="Peran"><span class="tag {{ 'gold' if pr == 'superadmin' else 'run' if pr == 'manager' }}">{{ PERAN[pr] }}</span></td>
   <td data-l="Status">{% if not u.aktif %}<span class="tag mut">Nonaktif</span>{% elif not u.password_hash and not u.password_awal %}<span class="tag" style="background:#fdecee;color:var(--bad)">Perlu reset password</span>{% elif not u.password_hash %}<span class="tag mut">Belum login</span>{% else %}<span class="tag ok">Aktif</span>{% endif %}</td>
-  <td data-l="Login terakhir">{{ u.login_terakhir|tgl }}</td></tr>
+  <td data-l="Login terakhir">{{ u.login_terakhir|tgl }}</td>
+  {% if is_super %}<td data-l="Aksi">{% if u.nik != g.user.nik %}
+    <form method="post" action="{{ url_for('admin.pengguna_hapus') }}" class="inline" data-konfirmasi="Hapus akun {{ u.nama }} (NIK {{ u.nik }}) beserta riwayat belajar dan Risk Awareness? Sertifikatnya akan dibatalkan.">{{ m.csrf() }}
+      <input type="hidden" name="nik" value="{{ u.nik }}"><button type="submit" class="ghost" style="color:var(--bad)">Hapus</button>
+    </form>
+  {% endif %}</td>{% endif %}</tr>
+{% else %}<tr><td colspan="{{ 9 if is_super else 8 }}" class="mut">Tidak ada pengguna yang cocok.</td></tr>
 {% endfor %}</tbody></table></div></div>
+{% if is_super and hitung.manager + hitung.peserta %}
+<form method="post" class="card" action="{{ url_for('admin.pengguna_hapus_semua') }}" data-konfirmasi="Hapus seluruh akun Pengguna dan Manajer Risiko beserta riwayatnya?">{{ m.csrf() }}
+  <h3>Hapus seluruh karyawan</h3>
+  <p class="small mut">Menghapus {{ hitung.manager + hitung.peserta }} akun berperan Pengguna dan Manajer Risiko di seluruh LMS, termasuk yang nonaktif. Riwayat belajar dan Risk Awareness ikut dihapus, dan sertifikat terkait dibatalkan. Akun Superadmin tetap tersedia.</p>
+  <label for="konfirmasiHapus">Ketik HAPUS KARYAWAN untuk mengonfirmasi</label>
+  <div class="row"><input id="konfirmasiHapus" name="konfirmasi" required pattern="HAPUS KARYAWAN" autocomplete="off"><button class="dang" type="submit">Hapus seluruh karyawan</button></div>
+</form>
+{% endif %}
 {% endblock %}

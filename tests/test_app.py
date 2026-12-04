@@ -85,6 +85,11 @@ def test_semua_halaman_tampil(app, c):
         assert r.status_code == 200, (u, r.status_code, r.get_data(as_text=True)[:400])
 
 
+def token_tes(respons):
+    assert respons.status_code == 200
+    return re.search(r'name="sesi_tes" value="([^"]+)"', respons.get_data(as_text=True))[1]
+
+
 def test_alur_program_lengkap(app, c):
     siapkan_peserta(c)
     r = c.get("/learning/p1/tes/post")
@@ -95,12 +100,14 @@ def test_alur_program_lengkap(app, c):
     with app.app_context():
         soal = Soal.query.filter_by(program_id="p1").all()
         u = db.session.get(Pengguna, "12345")
-        jw = {}
+        jw = {"sesi_tes": token_tes(r)}
         for s in soal:  # jawab benar semua: cari indeks tampil dari kunci asli
             pm = perm_soal(u.nik, s, "pre")
             jw["q_" + s.id] = str(pm.index(s.kunci()))
         pn = db.session.get(Penanda, "mulai_12345_p1_pre")  # mundurkan waktu mulai 10 menit
-        pn.nilai = str(float(pn.nilai) - 600)
+        sesi = json.loads(pn.nilai)
+        sesi["mulai"] -= 600
+        pn.nilai = json.dumps(sesi)
         db.session.commit()
     r = c.post("/learning/p1/tes/pre", data=jw)
     assert r.status_code == 302
@@ -115,8 +122,8 @@ def test_alur_program_lengkap(app, c):
     assert "tidak cocok" in r.get_data(as_text=True)
     r = c.post("/learning/p1/kode", data={"kode": "risiko2026"}, follow_redirects=True)
     assert "90 menit" in r.get_data(as_text=True)
-    c.get("/learning/p1/tes/post")
-    r = c.post("/learning/p1/tes/post", data={}, follow_redirects=True)
+    token = token_tes(c.get("/learning/p1/tes/post"))
+    r = c.post("/learning/p1/tes/post", data={"sesi_tes": token}, follow_redirects=True)
     assert "Nilai post-test Anda: 0" in r.get_data(as_text=True)
     r = c.get("/learning/p1?pembahasan=1")
     assert "Pembahasan post-test" in r.get_data(as_text=True)
@@ -182,6 +189,10 @@ def test_impor_csv_pengguna(app, c):
     r = c.post("/admin/pengguna/impor", data={"csv": (io.BytesIO(data.encode()), "p.csv")}, content_type="multipart/form-data",
                follow_redirects=True)
     assert "1 pengguna diimpor" in r.get_data(as_text=True)
+    lama = "NIK,Nama Lengkap,Unit Kerja,Tingkat Jabatan,Peran,Aktif,password_awal\n2001,Andi Saputra,Keuangan,BOD-2,Pengguna,TRUE,\n"
+    r = c.post("/admin/pengguna/impor", data={"csv": (io.BytesIO(lama.encode()), "lama.csv")}, follow_redirects=True)
+    assert b"1 pengguna diimpor" in r.data
+    assert b"BOD-2" in c.get("/admin/pengguna?edit=2001").data
     c.post("/keluar")
     assert masuk(c, "2001", "awal123").status_code == 302
 
@@ -234,11 +245,10 @@ def lulus_post(app, c, nik="12345", benar=True):
     """Kerjakan pre-test, hadir, lalu post-test (semua benar atau semua kosong)."""
     with app.app_context():
         u = db.session.get(Pengguna, nik)
-    c.get("/learning/p1/tes/pre")
-    c.post("/learning/p1/tes/pre", data={})
+    token = token_tes(c.get("/learning/p1/tes/pre"))
+    c.post("/learning/p1/tes/pre", data={"sesi_tes": token})
     c.post("/learning/p1/kode", data={"kode": "RISIKO2026"})
-    c.get("/learning/p1/tes/post")
-    jw = {}
+    jw = {"sesi_tes": token_tes(c.get("/learning/p1/tes/post"))}
     if benar:
         with app.app_context():
             for s in Soal.query.filter_by(program_id="p1"):
@@ -351,8 +361,7 @@ def test_sertifikat_alur(app, c):
     # lulus lagi -> nomor baru
     c.post("/keluar")
     masuk(c, "12345", "Lautbiru77")
-    c.get("/learning/p1/tes/post")
-    jw = {}
+    jw = {"sesi_tes": token_tes(c.get("/learning/p1/tes/post"))}
     with app.app_context():
         for s in Soal.query.filter_by(program_id="p1"):
             jw["q_" + s.id] = str(perm_soal("12345", s, "post").index(s.kunci()))
@@ -400,3 +409,228 @@ def test_koreksi_nama_memperbarui_sertifikat(app, c):
     with app.app_context():
         s = Sertifikat.query.one()
         assert s.nama == "Contoh Karyawan Baru" and s.unit == "Keuangan" and s.versi == ""
+
+
+def test_impor_excel_dan_pembahasan(app, c):
+    from openpyxl import load_workbook
+
+    siapkan_admin(c)
+    url = "/admin/program/p1/soal"
+    r = c.get(url + "/template.xlsx")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.data))
+    ws = wb["Soal"]
+
+    def unggah():
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        return c.post(url + "/impor", data={"file_soal": (buf, "soal.xlsx")}, follow_redirects=True).get_data(as_text=True)
+
+    for judul, tahap in (("Soal Gabungan", "Pre-test & post-test"), ("Soal Tahap Awal", "Pre-test saja"),
+                         ("Soal Tahap Akhir", "Post-test saja")):
+        ws.append([judul, "Satu", "Dua", "Tiga", "Empat", "Lima", "E", tahap, "Bahas " + judul])
+    ws["G4"] = "F"
+    assert "Baris 4" in unggah()
+    with app.app_context():
+        assert Soal.query.filter(Soal.teks.startswith("Soal Tahap")).count() == 0
+    ws["G4"] = "E"
+    assert "3 soal ditambahkan" in unggah()
+    assert "0 soal ditambahkan. 3 baris identik dilewati." in unggah()
+
+    peserta = app.test_client()
+    siapkan_peserta(peserta)
+    pre = peserta.get("/learning/p1/tes/pre")
+    assert b"Soal Tahap Awal" in pre.data and b"Soal Tahap Akhir" not in pre.data
+    assert b"Bahas Soal" not in pre.data
+    peserta.post("/learning/p1/tes/pre", data={"sesi_tes": token_tes(pre)})
+    peserta.post("/learning/p1/kode", data={"kode": "RISIKO2026"})
+    post = peserta.get("/learning/p1/tes/post")
+    assert b"Soal Tahap Akhir" in post.data and b"Soal Tahap Awal" not in post.data
+    assert b"Bahas Soal" not in post.data
+    assert b"Bahas Soal" not in peserta.get("/learning/p1?pembahasan=1").data
+    jawaban = {"sesi_tes": token_tes(post)}
+    with app.app_context():
+        soal = Soal.query.filter(Soal.tes.in_(("post", "keduanya"))).all()
+        for q in soal:
+            urutan = perm_soal("12345", q, "post")
+            jawaban["q_" + q.id] = str(urutan.index(q.kunci()))
+            if q.teks == "Soal Tahap Akhir":
+                posisi = [post.data.index(q.opsi()[i].encode(), post.data.index(q.teks.encode())) for i in urutan]
+                assert posisi == sorted(posisi)
+                assert len({tuple(perm_soal(str(nik), q, "post")) for nik in range(8)}) > 1
+    hasil = peserta.post("/learning/p1/tes/post", data=jawaban, follow_redirects=True)
+    assert b"Nilai post-test Anda: 100" in hasil.data
+    review = peserta.get("/learning/p1?pembahasan=1").data
+    assert all(f"Bahas Soal {nama}".encode() in review for nama in ("Gabungan", "Tahap Awal", "Tahap Akhir"))
+
+
+def test_reset_program_dan_jam_materi(app, c):
+    from app.layanan import tambah_jam
+
+    siapkan_admin(c)
+    peserta = app.test_client()
+    siapkan_peserta(peserta)
+    lulus_post(app, peserta)
+    with app.app_context():
+        soal_awal = Soal.query.filter_by(program_id="p1").count()
+        for nik, jenis, ref in (("12345", "baca", "b1"), ("12345", "baca", "video1"),
+                                ("12345", "tes", "p1:pre"), ("12345", "tes", "p2:pre"),
+                                ("admin", "baca", "b1")):
+            tambah_jam(nik, jenis, ref, ref, 120)
+        db.session.add(Penanda(kunci="mulai_12345_p1_post", nilai="1"))
+        db.session.commit()
+
+    jam_url = "/admin/peserta/12345/jam-materi/hapus"
+    for url in (jam_url, "/admin/program/p1/reset", "/admin/program/p1/hapus"):
+        assert peserta.post(url).status_code == 403
+    with app.app_context():
+        u = db.session.get(Pengguna, "12345")
+        u.peran = "manager"
+        db.session.commit()
+    for url in (jam_url, "/admin/program/p1/reset", "/admin/program/p1/hapus"):
+        assert peserta.post(url).status_code == 403
+
+    detail = c.get("/admin/peserta/12345").data
+    assert b"Hapus semua jam buku dan video" in detail and b'name="ref" value="b1"' in detail
+    assert c.post(jam_url, data={"ref": "b1"}).status_code == 302
+    with app.app_context():
+        assert Jam.query.filter_by(nik="12345", jenis="baca").one().ref_id == "video1"
+        assert Jam.query.filter_by(nik="12345", ref_id="p1:pre").count() == 1
+
+    assert c.post("/admin/program/p1/reset").status_code == 302
+    with app.app_context():
+        assert db.session.get(Program, "p1")
+        assert Soal.query.filter_by(program_id="p1").count() == soal_awal
+        assert Hasil.query.filter_by(program_id="p1").count() == 0
+        assert Kehadiran.query.filter_by(program_id="p1").count() == 0
+        assert not db.session.get(Penanda, "mulai_12345_p1_post")
+        assert Sertifikat.query.filter_by(program_id="p1").one().batal
+        assert {j.ref_id for j in Jam.query.filter_by(nik="12345")} == {"video1", "p2:pre"}
+
+    url = "/learning/p1/tes/pre"
+    lama = token_tes(peserta.get(url))
+    assert c.post("/admin/program/p1/reset").status_code == 302
+    baru = token_tes(peserta.get(url))
+    assert baru != lama
+    assert b"Sesi tes berubah" in peserta.post(url, data={"sesi_tes": lama}, follow_redirects=True).data
+    assert b"Nilai pre-test Anda" in peserta.post(url, data={"sesi_tes": baru}, follow_redirects=True).data
+
+    assert c.post(jam_url).status_code == 302
+    assert c.post("/admin/program/p1/hapus").status_code == 302
+    with app.app_context():
+        assert not db.session.get(Program, "p1")
+        assert Soal.query.filter_by(program_id="p1").count() == 0
+        assert Hasil.query.filter_by(program_id="p1").count() == 0
+        assert Jam.query.filter_by(nik="12345").one().ref_id == "p2:pre"
+        assert Jam.query.filter_by(nik="admin").one().ref_id == "b1"
+
+
+def test_template_karyawan_dan_impor_label_peran(app, c):
+    import csv
+
+    siapkan_admin(c)
+    template = c.get("/admin/pengguna/template.csv")
+    assert template.status_code == 200
+    rows = list(csv.reader(io.StringIO(template.data.decode("utf-8-sig"))))
+    assert rows == [["NIK", "Nama Lengkap", "Jabatan", "Unit Kerja", "Tingkat BOD", "Peran", "Aktif", "Password Awal"],
+                    ["", "", "", "", "", "", "TRUE", ""]]
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=";")
+    writer.writerows(rows)
+    writer.writerows([
+        ["00081", "Administrator Baru", "Administrator Sistem", "Kantor Pusat", "BOD-1", "Superadmin", "TRUE", "Awal8132"],
+        ["00082", "Manajer Baru", "Manajer Risiko", "Manajemen Risiko", "BOD-2", "Manajer Risiko", "TRUE", "Awal8232"],
+        ["00083", "Peserta Baru", "Staf Akuntansi", "Keuangan; Akuntansi", "BOD-4", "Pengguna", "FALSE", "Awal8332"],
+        ["00084", "Peran Salah", "Staf", "Keuangan", "BOD-4", "Adminn", "TRUE", "Awal8432"],
+    ])
+    res = c.post("/admin/pengguna/impor", data={"csv": (io.BytesIO(buf.getvalue().encode("utf-8-sig")), "pegawai.csv")},
+                 follow_redirects=True)
+    assert b"3 pengguna diimpor" in res.data and b"baris 6" in res.data
+    with app.app_context():
+        assert db.session.get(Pengguna, "00081").peran == "superadmin"
+        assert db.session.get(Pengguna, "00082").peran == "manager"
+        u = db.session.get(Pengguna, "00083")
+        assert (u.peran, u.aktif, u.jabatan, u.unit, u.tingkat_bod, u.password_awal) == (
+            "peserta", False, "Staf Akuntansi", "Keuangan; Akuntansi", "BOD-4", "Awal8332")
+        assert not db.session.get(Pengguna, "00084")
+
+
+def test_hapus_karyawan_tunggal_dan_massal(app, c):
+    siapkan_admin(c)
+    peserta = app.test_client()
+    siapkan_peserta(peserta)
+    lulus_post(app, peserta)
+    with app.app_context():
+        sert = Sertifikat.query.filter_by(nik="12345").one()
+        no, kode = sert.no, sert.kode
+        db.session.add_all([
+            Pengguna(nik="atas", nama="Superadmin Lain", peran="admin", aktif=True),
+            Pengguna(nik="mr", nama="Manajer Risiko", peran="manager", aktif=False),
+            RAJawaban(id="ra-hapus", periode="2026", nik="12345"),
+            Penanda(kunci="mulai_12345_p1_pre", nilai="1"),
+        ])
+        db.session.commit()
+
+    satu = "/admin/pengguna/hapus"
+    semua = "/admin/pengguna/hapus-semua-karyawan"
+    assert peserta.post(satu, data={"nik": "12345"}).status_code == 403
+    assert peserta.post(semua, data={"konfirmasi": "HAPUS KARYAWAN"}).status_code == 403
+    assert c.post(satu, data={"nik": "admin"}).status_code == 403
+    assert c.post(semua, data={"konfirmasi": "SALAH"}).status_code == 302
+    with app.app_context():
+        assert db.session.get(Pengguna, "mr")
+    assert c.post(satu, data={"nik": "12345"}).status_code == 302
+    with app.app_context():
+        assert not db.session.get(Pengguna, "12345")
+        for model in (Hasil, Kehadiran, Jam, RAJawaban):
+            assert model.query.filter_by(nik="12345").count() == 0
+        assert not db.session.get(Penanda, "mulai_12345_p1_pre")
+        assert db.session.get(Sertifikat, no).batal and db.session.get(Sertifikat, no).nik is None
+        assert db.session.get(Pengguna, "mr")
+    assert b"Akun pengguna dihapus" in c.get("/verifikasi?v=" + kode).data
+    assert c.get("/admin/sertifikat?q=Akun").status_code == 200
+    assert b"tidak dapat dipulihkan" in c.post("/admin/sertifikat/pulihkan", data={"no": no}, follow_redirects=True).data
+
+    assert c.post("/admin/pengguna", data={"baru": "1", "nik": "12345", "nama": "Orang Baru",
+                                         "peran": "peserta", "aktif": "on", "password": "AwalLagi77"}).status_code == 302
+    assert peserta.get("/").status_code == 302  # cookie akun lama tidak berlaku untuk akun baru
+    assert c.post(semua, data={"konfirmasi": "HAPUS KARYAWAN"}).status_code == 302
+    with app.app_context():
+        assert {u.nik for u in Pengguna.query} == {"admin", "atas"}
+        assert {a.aksi for a in Audit.query} >= {"Hapus pengguna", "Hapus seluruh karyawan"}
+        assert db.session.get(Program, "p1")
+
+
+def test_migrasi_tingkat_bod_dan_edit_pengguna(tmp_path):
+    from sqlalchemy import text
+
+    class C(TestConfig):
+        SQLALCHEMY_DATABASE_URI = "sqlite:///" + str(tmp_path / "migrasi.sqlite")
+        UPLOAD_FOLDER = str(tmp_path / "up")
+
+    awal = create_app(C)
+    with awal.app_context():
+        db.session.execute(text("UPDATE pengguna SET jabatan = 'BOD-4' WHERE nik = '12345'"))
+        db.session.execute(text("UPDATE pengguna SET jabatan = 'Administrator Sistem' WHERE nik = 'admin'"))
+        db.session.execute(text("ALTER TABLE pengguna DROP COLUMN tingkat_bod"))
+        db.session.commit()
+
+    app = create_app(C)
+    with app.app_context():
+        peserta = db.session.get(Pengguna, "12345")
+        admin = db.session.get(Pengguna, "admin")
+        assert (peserta.jabatan, peserta.tingkat_bod) == ("", "BOD-4")
+        assert (admin.jabatan, admin.tingkat_bod) == ("Administrator Sistem", "")
+
+    c = app.test_client()
+    siapkan_admin(c)
+    r = c.post("/admin/pengguna", data={
+        "nik": "12345", "nama": "Contoh Karyawan", "jabatan": "Staf Operasional", "unit": "Operasional",
+        "tingkat_bod": "BOD-3", "peran": "peserta", "aktif": "on",
+    })
+    assert r.status_code == 302
+    restarted = create_app(C)
+    with restarted.app_context():
+        peserta = db.session.get(Pengguna, "12345")
+        assert (peserta.jabatan, peserta.tingkat_bod) == ("Staf Operasional", "BOD-3")

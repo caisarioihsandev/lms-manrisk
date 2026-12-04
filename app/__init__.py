@@ -31,6 +31,22 @@ def tambah_kolom_baru():
                 c.execute(text(sql))
 
 
+def pindahkan_tingkat_bod_lama():
+    from .models import Pengguna
+    from .util import cfg_publik, pisahkan_jabatan_lama
+
+    lama = Pengguna.query.filter(Pengguna.tingkat_bod.is_(None))
+    data = lama.with_entities(Pengguna.nik, Pengguna.jabatan).all()
+    if not data:
+        return
+    pilihan = cfg_publik()["jabatan"]
+    for nik, jabatan_lama in data:
+        jabatan, tingkat_bod = pisahkan_jabatan_lama(jabatan_lama, pilihan)
+        lama.filter_by(nik=nik).update({Pengguna.jabatan: jabatan, Pengguna.tingkat_bod: tingkat_bod},
+                                       synchronize_session=False)
+    db.session.commit()
+
+
 def create_app(config=Config):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config)
@@ -128,5 +144,6 @@ def create_app(config=Config):
     with app.app_context():  # tabel dibuat otomatis; data awal hanya diisi bila database masih kosong
         db.create_all()
         tambah_kolom_baru()
+        pindahkan_tingkat_bod_lama()
         seed()
     return app

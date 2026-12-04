@@ -2,10 +2,11 @@
 import hashlib
 import json
 import time
+import uuid
 
 from .extensions import db
 from .keamanan import Gagal, peran
-from .models import Buku, Hasil, Jam, Kehadiran, Pengguna, Program, RAJawaban, RAPernyataan, Soal
+from .models import Buku, Hasil, Jam, Kehadiran, Penanda, Pengguna, Program, RAJawaban, RAPernyataan, Sertifikat, Soal
 from .util import (angka, bulat, cfg, cfg_publik, hari_ini, id_baru, json_aman, kini, parse_waktu,
                    penanda_ambil, penanda_hapus, penanda_simpan, sekarang, simpan_cfg)
 
@@ -67,6 +68,30 @@ def catat_baca(u, buku_id, detik):
 
 
 # ---------- program ----------
+def kunci_program(pid):
+    # Akhiri transaksi baca autentikasi agar snapshot dibuat sesudah lock tulis diperoleh.
+    db.session.rollback()
+    # UPDATE yang sama nilainya menahan lock tulis hingga commit, termasuk pada SQLite.
+    Program.query.filter_by(id=pid).update({Program.urutan: Program.urutan}, synchronize_session=False)
+
+
+def reset_progres_program(pid, hapus=False):
+    Hasil.query.filter_by(program_id=pid).delete()
+    Kehadiran.query.filter_by(program_id=pid).delete()
+    Jam.query.filter(
+        ((Jam.jenis == "sesi") & (Jam.ref_id == pid))
+        | ((Jam.jenis == "tes") & Jam.ref_id.in_((f"{pid}:pre", f"{pid}:post")))
+    ).delete(synchronize_session=False)
+    Penanda.query.filter(
+        Penanda.kunci.startswith("mulai_", autoescape=True),
+        db.or_(*(Penanda.kunci.endswith(f"_{pid}_{jenis}", autoescape=True) for jenis in ("pre", "post"))),
+    ).delete(synchronize_session=False)
+    alasan = "Program dihapus" if hapus else "Progres program direset"
+    Sertifikat.query.filter_by(program_id=pid, batal=False).update(
+        {Sertifikat.batal: True, Sertifikat.alasan_batal: alasan}, synchronize_session=False
+    )
+
+
 def kkm_program(p):
     return p.kkm or cfg_publik()["kkm"]
 
@@ -121,7 +146,7 @@ def perm_soal(nik, s, jenis):
     return acak(len(s.opsi()), "|".join([nik, s.id, jenis]))
 
 
-def mulai_tes(u, p, jenis):
+def _soal_tersedia(u, p, jenis):
     if jenis not in ("pre", "post"):
         raise Gagal("Jenis tes tidak dikenal.")
     if not p or not p.aktif or not getattr(p, "pakai_" + jenis):
@@ -134,25 +159,37 @@ def mulai_tes(u, p, jenis):
     soal = soal_tes(p.id, jenis)
     if not soal:
         raise Gagal("Soal belum tersedia.")
+    return soal
+
+
+def _versi_soal(soal):
+    data = [(s.id, s.teks, s.opsi(), s.jawaban) for s in soal]
+    return hashlib.sha256(json.dumps(data).encode()).hexdigest()
+
+
+def mulai_tes(u, p, jenis):
+    soal = _soal_tersedia(u, p, jenis)
     k = f"mulai_{u.nik}_{p.id}_{jenis}"
-    if not penanda_ambil(k):  # membuka ulang halaman tidak mengulang hitungan waktu
-        penanda_simpan(k, time.time(), 6 * 3600)
+    versi = _versi_soal(soal)
+    sesi = json_aman(penanda_ambil(k), {})
+    if not isinstance(sesi, dict) or sesi.get("versi") != versi:
+        sesi = {"mulai": time.time(), "versi": versi, "token": uuid.uuid4().hex}
+        penanda_simpan(k, json.dumps(sesi), 6 * 3600)
     db.session.commit()
     out = []
     for s in soal:
         o, pm = s.opsi(), perm_soal(u.nik, s, jenis)
         out.append({"id": s.id, "teks": s.teks, "opsi": [o[i] for i in pm]})
-    return out
+    return out, sesi["token"]
 
 
-def kirim_tes(u, p, jenis, jawaban):
-    if not p:
-        raise Gagal("Program tidak ditemukan.")
-    if Hasil.query.filter_by(nik=u.nik, program_id=p.id, jenis=jenis).first():
-        raise Gagal("Jawaban sudah pernah dikirim.")
-    soal = soal_tes(p.id, jenis)
-    if not soal:
-        raise Gagal("Soal belum tersedia.")
+def kirim_tes(u, p, jenis, jawaban, token):
+    soal = _soal_tersedia(u, p, jenis)
+    k = f"mulai_{u.nik}_{p.id}_{jenis}"
+    sesi = json_aman(penanda_ambil(k), {})
+    if (not isinstance(sesi, dict) or sesi.get("versi") != _versi_soal(soal)
+            or token != sesi.get("token")):
+        raise Gagal("Sesi tes berubah, direset, atau kedaluwarsa. Buka kembali halaman tes.")
     jw, benar = {}, 0
     for s in soal:
         pm, v = perm_soal(u.nik, s, jenis), jawaban.get(s.id)
@@ -162,9 +199,7 @@ def kirim_tes(u, p, jenis, jawaban):
             benar += 1
     jumlah = len(soal)
     nilai = round(benar / jumlah * 100) if jumlah else 0
-    k = f"mulai_{u.nik}_{p.id}_{jenis}"
-    mulai = angka(penanda_ambil(k))
-    detik = min(time.time() - mulai, MAKS_DETIK_TES) if mulai else 0
+    detik = min(max(0, time.time() - sesi["mulai"]), MAKS_DETIK_TES)
     penanda_hapus(k)
     db.session.add(Hasil(id=id_baru("h"), nik=u.nik, program_id=p.id, jenis=jenis, nilai=nilai, benar=benar,
                          jumlah=jumlah, detik=round(detik), waktu=sekarang(), jawaban_json=json.dumps(jw)))
@@ -181,14 +216,20 @@ def pembahasan(u, p):
     h = Hasil.query.filter_by(nik=u.nik, program_id=p.id, jenis="post").first()
     if not h:
         return None
-    jw = json_aman(h.jawaban_json)
+    post = json_aman(h.jawaban_json)
+    pre = Hasil.query.filter_by(nik=u.nik, program_id=p.id, jenis="pre").first()
+    jawaban_pre = json_aman(pre.jawaban_json) if pre else {}
     out = []
     for s in Soal.query.filter_by(program_id=p.id).order_by(Soal.urutan, Soal.id):
-        if s.id not in jw:
+        if s.id in post:
+            jenis, jawaban = "post", post[s.id]
+        elif s.id in jawaban_pre and s.tes == "pre":
+            jenis, jawaban = "pre", jawaban_pre[s.id]
+        else:
             continue
-        o, pm = s.opsi(), perm_soal(u.nik, s, "post")
-        out.append({"teks": s.teks, "opsi": [o[i] for i in pm],
-                    "saya": pm.index(jw[s.id]) if jw[s.id] is not None and jw[s.id] in pm else None,
+        o, pm = s.opsi(), perm_soal(u.nik, s, jenis)
+        out.append({"teks": s.teks, "opsi": [o[i] for i in pm], "jenis": jenis,
+                    "saya": pm.index(jawaban) if jawaban in pm else None,
                     "kunci": pm.index(s.kunci()) if s.kunci() in pm else None, "pembahasan": s.pembahasan})
     return out
 
@@ -243,7 +284,7 @@ def rekap_peserta(bulan=""):
     out = []
     for u in Pengguna.query.order_by(Pengguna.nama):
         j = jam.get(u.nik, {x: 0 for x in JENIS_JAM})
-        out.append({"nik": u.nik, "nama": u.nama, "unit": u.unit, "jabatan": u.jabatan, "peran": peran(u),
+        out.append({"nik": u.nik, "nama": u.nama, "unit": u.unit, "jabatan": u.jabatan, "tingkat_bod": u.tingkat_bod, "peran": peran(u),
                     "aktif": u.aktif, "login": u.login_terakhir, **j, "total": sum(j.values())})
     return out
 
@@ -409,7 +450,7 @@ def ra_laporan(periode=None):
             continue
         p = pengguna.get(r.nik)
         hasil.append({"nik": r.nik, "nama": p.nama if p else "(dihapus)", "unit": p.unit if p else "",
-                      "jabatan": p.jabatan if p else "", "skor": r.skor, "level": r.level,
+                      "jabatan": p.jabatan if p else "", "tingkat_bod": p.tingkat_bod if p else "", "skor": r.skor, "level": r.level,
                       "dimensi": json_aman(r.dimensi_json), "waktu": r.waktu})
     hasil.sort(key=lambda h: -h["skor"])
     sudah = {h["nik"] for h in hasil}

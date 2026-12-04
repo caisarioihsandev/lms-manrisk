@@ -46,7 +46,7 @@
 {% if review %}
 <div class="card" id="pembahasan"><h3>Pembahasan post-test</h3>
   {% for q in review %}{% set ok = q.saya == q.kunci %}
-  <div class="list-item" style="align-items:flex-start"><div><p style="margin:0 0 4px"><b>{{ loop.index }}.</b> {{ q.teks }}</p>
+  <div class="list-item" style="align-items:flex-start"><div><p style="margin:0 0 4px"><b>{{ loop.index }}.</b> {{ q.teks }}{% if q.jenis == "pre" %} <span class="tag">Pre-test</span>{% endif %}</p>
     <p class="small" style="margin:0">Jawaban Anda: <span class="{{ 'ok' if ok else 'bad' }}">{% if q.saya is none %}kosong{% else %}{{ q.saya|huruf }}. {{ q.opsi[q.saya] }}{% endif %} {{ '✓' if ok else '✗' }}</span>{% if not ok and q.kunci is not none %} · Benar: {{ q.kunci|huruf }}. {{ q.opsi[q.kunci] }}{% endif %}</p>
     {% if q.pembahasan %}<p class="small mut" style="margin:4px 0 0">{{ q.pembahasan }}</p>{% endif %}</div></div>
   {% endfor %}</div>

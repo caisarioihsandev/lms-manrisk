@@ -103,3 +103,64 @@ tests/                  pengujian pytest
 ## Catatan kapasitas SQLite
 
 SQLite dijalankan dalam mode WAL dengan batas tunggu 10 detik, sehingga pembaca tidak terhalang saat ada yang menyimpan data. Untuk satu server dengan ratusan karyawan dan pemakaian wajar, ini memadai. Bila pemakaian bersamaan sangat tinggi (misalnya seluruh karyawan mengerjakan post-test di menit yang sama) atau aplikasi dipasang di lebih dari satu server, pindah ke PostgreSQL cukup dengan mengisi `DATABASE_URL`.
+
+## Impor soal Excel dan reset jam belajar
+
+### Impor soal
+
+Buka **Kelola Program → Kelola → Soal → Unduh template Excel**. Isi lembar
+**Soal** dengan pertanyaan, lima pilihan, kunci jawaban A–E, tahap tes,
+dan pembahasan. Unggah file .xlsx lewat **Impor soal**. LMS menambahkan baris
+yang valid setelah seluruh file lolos validasi dan melewati baris identik.
+
+Pilihan jawaban diacak menurut peserta, soal, dan tahap tes. Urutannya tetap
+sama saat halaman tes dibuka ulang. Pembahasan muncul setelah peserta
+mengirim post-test melalui **Lihat pembahasan**. Peserta yang sedang mengerjakan
+tes perlu membuka ulang halaman tes jika bank soal untuk tahap itu berubah.
+
+### Reset oleh Superadmin
+
+- **Kelola Program → Kelola → Pengaturan → Reset progres seluruh peserta**
+  menghapus nilai, kehadiran, sesi tes yang sedang terbuka, serta jam tes
+  dan sesi dari program tersebut. Program dan bank soal tetap tersedia.
+  Sertifikat program yang sudah terbit dibatalkan.
+- **Hapus program** juga menghapus program dan bank soalnya.
+- **Peserta & Jam → detail peserta → Aktivitas** menyediakan **Hapus jam**
+  untuk satu materi atau **Hapus semua jam buku dan video** untuk peserta
+  tersebut. Aktivitas baru akan kembali dihitung.
+
+### Memperbarui instalasi yang sudah berjalan
+
+Cadangkan database dan folder unggahan. Perbarui kode aplikasi sambil
+mempertahankan konfigurasi `.env`, database, dan direktori unggahan produksi.
+Jalankan `python -m pip install -r requirements.txt` di lingkungan Python
+yang digunakan LMS, lalu restart aplikasi. Pembaruan ini menggunakan
+tabel yang sudah ada. Peserta dengan halaman tes yang masih terbuka saat
+pembaruan perlu membuka ulang halaman tes.
+
+## Impor dan hapus akun karyawan
+
+Superadmin dapat mengunduh template CSV UTF-8 dari menu **Pengguna**.
+Isi NIK, Nama Lengkap, Jabatan, Unit Kerja, Tingkat BOD (misalnya BOD-3),
+Peran (Superadmin, Manajer Risiko, atau Pengguna), Aktif (TRUE/FALSE),
+dan Password Awal. Pertahankan NIK sebagai teks jika diawali angka nol.
+Isi Password Awal untuk akun baru. Untuk NIK yang sudah terdaftar,
+baris impor memperbarui akun. Jika Password Awal kosong, password
+akun tersebut tetap berlaku. Template CSV lama masih dapat digunakan.
+
+Saat versi ini pertama kali dijalankan, LMS menambahkan kolom Tingkat BOD.
+Nilai BOD yang sebelumnya tersimpan di kolom Jabatan dipindahkan otomatis.
+Nama jabatan yang sudah tersimpan dipertahankan. Cadangkan database sebelum
+mengganti versi aplikasi. Jalankan satu proses aplikasi pada startup pertama
+agar migrasi selesai sebelum worker produksi lain dijalankan.
+
+Klik **Hapus** pada baris karyawan untuk menghapus satu akun.
+**Hapus seluruh karyawan** mencakup semua akun berperan Pengguna
+dan Manajer Risiko, termasuk akun nonaktif dan akun di luar hasil
+pencarian. Ketik `HAPUS KARYAWAN` untuk mengonfirmasi. Akun Superadmin
+dipertahankan pada penghapusan massal, dan Superadmin tidak dapat
+menghapus akun yang sedang digunakannya sendiri.
+
+Penghapusan akun juga menghapus hasil tes, kehadiran, jam belajar, dan
+jawaban Risk Awareness. Sertifikat yang sudah terbit dibatalkan, dan
+log audit penghapusan tetap tersedia.
