@@ -4,8 +4,8 @@ yang ditulis Manajer Risiko atau Superadmin di menu Pengumuman."""
 from datetime import timedelta
 
 from .keamanan import peran
-from .layanan import progres, ra_cfg, ra_terbuka, status_program
-from .models import Buku, Pengumuman, Program, RAJawaban, Sertifikat
+from .layanan import progres, program_aktif, ra_cfg, ra_terbuka, status_program
+from .models import Buku, Pengumuman, RAJawaban, Sertifikat
 from .util import cfg, cfg_publik, hari_ini, kini, parse_waktu
 
 # tujuan pengumuman -> (label, endpoint)
@@ -46,7 +46,7 @@ def notifikasi(u, maks=30):
         tambah("u" + p.id, "umum", p.judul, p.isi, w, TUJUAN.get(p.tujuan or "", (None, None))[1])
 
     pr = progres(u.nik)
-    for p in Program.query.filter_by(aktif=True):
+    for p in program_aktif(u):
         d = parse_waktu(p.dibuat)
         if d and now - d < 30 * hari:
             tambah("p" + p.id, "kelas", "Kelas baru: " + p.judul, p.deskripsi or "Program pembelajaran baru sudah tersedia.",

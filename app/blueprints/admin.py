@@ -31,9 +31,9 @@ def _bool(nama):
     return request.form.get(nama) in ("on", "1", "true", "TRUE")
 
 
-def _csv(nama, header, rows):
+def _csv(nama, header, rows, delim=","):
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = csv.writer(buf, delimiter=delim)
     w.writerow(header)
 
     def aman(v):  # cegah formula injection saat dibuka di Excel
@@ -121,6 +121,16 @@ def program_list():
     return render_template("admin/program_list.html", program=Program.query.order_by(Program.urutan).all())
 
 
+def _pilihan_target(p):
+    target = p.target()
+    data = db.session.query(Pengguna.jabatan, Pengguna.tingkat_bod).distinct().all()
+    return {
+        "jabatan": sorted(set(target["jabatan"]) | {j.strip() for j, _ in data if j and j.strip()}),
+        "bod": sorted(set(cfg_publik()["jabatan"]) | set(target["bod"])
+                      | {b.strip() for _, b in data if b and b.strip()}),
+    }
+
+
 def _simpan_program(p):
     f = request.form
     judul = f.get("judul", "").strip()
@@ -129,6 +139,14 @@ def _simpan_program(p):
     link = f.get("sesi_link", "").strip()
     if link and not link.lower().startswith("https://"):
         raise Gagal("Tautan sesi harus diawali https://")
+    pilihan = _pilihan_target(p)
+    target = {}
+    for k, opsi in pilihan.items():
+        dipilih = set(f.getlist("target_" + k))
+        target[k] = json.dumps([x for x in opsi if x in dipilih], ensure_ascii=False) if dipilih else ""
+        if dipilih.difference(opsi) or len(target[k]) > 500:
+            raise Gagal("Pilihan sasaran peserta tidak valid atau terlalu panjang.")
+    p.target_jabatan, p.target_bod = target["jabatan"], target["bod"]
     p.judul, p.deskripsi = judul, f.get("deskripsi", "").strip()
     p.kkm, p.urutan = bulat(f.get("kkm")), bulat(f.get("urutan"))
     for k in ("pakai_pre", "pakai_sesi", "pakai_post", "post_setelah_sesi", "post_dibuka", "aktif"):
@@ -156,7 +174,7 @@ def program_baru():
             return redirect(url_for("admin.program", pid=p.id, tab="soal"))
         except Gagal as e:
             err = str(e)
-    return render_template("admin/program.html", p=p, tab="atur", err=err, baru=True)
+    return render_template("admin/program.html", p=p, tab="atur", err=err, baru=True, pilihan_target=_pilihan_target(p))
 
 
 @bp.route("/program/<pid>", methods=["GET", "POST"])
@@ -177,11 +195,47 @@ def program(pid):
             db.session.rollback()
             err, tab = str(e), "atur"
     ctx = {"p": p, "tab": tab, "err": err, "baru": False, "kkm": kkm_program(p)}
+    if tab == "atur":
+        ctx["pilihan_target"] = _pilihan_target(p)
     if tab == "soal":
         ctx["soal"] = Soal.query.filter_by(program_id=p.id).order_by(Soal.urutan, Soal.id).all()
         ctx["ai_aktif"] = ai.aktif()
     elif tab == "hasil":
-        ctx["hasil"] = hasil_program(p)
+        semua = hasil_program(p)
+        f = {"jabatan": request.args.get("jabatan", ""), "bod": request.args.get("bod", "")}
+        q = (request.args.get("q") or "").strip().lower()
+        pilihan, hitung = {}, {}
+        for k in f:
+            pilihan[k] = sorted({x[k] for x in semua if x[k]})
+            hitung[k] = {}
+            for x in semua:
+                hitung[k][x[k] or "__kosong"] = hitung[k].get(x[k] or "__kosong", 0) + 1
+        rows = semua
+        for k, v in f.items():
+            if v == "__kosong":
+                rows = [x for x in rows if not x[k]]
+            elif v:
+                rows = [x for x in rows if x[k] == v]
+        if q:
+            rows = [x for x in rows if q in " ".join([x["nama"], x["nik"], x["unit"] or ""]).lower()]
+        if request.args.get("format") == "csv":
+            kkm = kkm_program(p)
+            ket = " ".join(v for v in f.values() if v and v != "__kosong")
+            audit("Ekspor peserta & nilai", p.judul + (" · " + ket if ket else ""))
+            db.session.commit()
+            data = []
+            for i, x in enumerate(rows, 1):
+                hd = x["hadir"]
+                data.append([i, x["nik"], x["nama"], x["unit"], x["jabatan"], x["bod"], "" if x["pre"] is None else x["pre"],
+                             ("Hadir (" + ("manual" if hd.cara == "admin" else "kode") + ")") if hd else ("Belum" if p.pakai_sesi else ""),
+                             hd.waktu if hd else "", "" if x["post"] is None else x["post"],
+                             x["post"] - x["pre"] if x["pre"] is not None and x["post"] is not None else "",
+                             "Belum post-test" if x["post"] is None else "Lulus" if x["post"] >= kkm else "Belum lulus"])
+            nama = re.sub(r"[^A-Za-z0-9 ._-]+", "-", f"Peserta dan nilai - {p.judul}" + (f" - {ket}" if ket else "")).strip() + ".csv"
+            # pemisah titik koma: langsung terbuka per kolom di Excel berbahasa Indonesia
+            return _csv(nama, ["No", "NIK", "Nama", "Unit kerja", "Jabatan", "BOD", "Pre-test", "Kehadiran", "Waktu hadir",
+                               "Post-test", "Selisih", "Status"], data, delim=";")
+        ctx.update(hasil=rows, total_peserta=len(semua), f=f, q=q, pilihan=pilihan, hitung=hitung)
     return render_template("admin/program.html", **ctx)
 
 

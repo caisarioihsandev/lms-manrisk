@@ -23,8 +23,10 @@
   <div class="stop {{ 'done' if 'hadir' in pr }} {{ 'now' if s.now == 'sesi' }}"><div class="hd"><span class="ic">{{ m.ico('check' if 'hadir' in pr else 'video') }}</span><h3>{{ p.sesi_jenis or 'Sesi Zoom' }}</h3></div>
     <p><b style="color:var(--ink)">{{ p.sesi_mulai|tgl if p.sesi_mulai else 'Jadwal menyusul' }}</b>{% if p.sesi_durasi_menit %} · {{ p.sesi_durasi_menit }} menit{% endif %}</p>{% if p.sesi_lokasi %}<p>{{ p.sesi_lokasi }}</p>{% endif %}
     {% if 'hadir' in pr %}<p class="ok">Kehadiran tercatat · {{ pr.hadir.menit }} menit masuk jam pembelajaran</p>
+      {% if p.sesi_link and p.sesi_link.startswith('https://') %}<p class="small">Tombol Gabung {{ p.sesi_jenis or 'Zoom' }} tidak ditampilkan lagi karena kehadiran Anda sudah tercatat.</p>{% endif %}
     {% else %}
       {% if p.sesi_link and p.sesi_link.startswith('https://') %}<a class="btn acc" href="{{ p.sesi_link }}" target="_blank" rel="noopener">{{ m.ico('video', 16) }} Gabung {{ p.sesi_jenis or 'Zoom' }}</a>{% endif %}
+      {% if p.kode_hadir and p.sesi_link and p.sesi_link.startswith('https://') %}<div style="background:#fdecee;border-left:4px solid var(--bad);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13.5px;line-height:1.45;color:var(--ink)"><b style="color:var(--bad)">Perhatian:</b> setelah kode kehadiran dikirim, tombol Gabung {{ p.sesi_jenis or 'Zoom' }} akan hilang. Masuk ke {{ p.sesi_jenis or 'Zoom' }} terlebih dahulu, baru kirim kode.</div>{% endif %}
       {% if p.kode_hadir %}<form method="post" action="{{ url_for('belajar.kode', pid=p.id) }}" class="row" style="flex-wrap:nowrap">{{ m.csrf() }}<input name="kode" placeholder="Kode kehadiran" aria-label="Kode kehadiran" {{ '' if boleh_kode else 'disabled' }} required><button type="submit" {{ '' if boleh_kode else 'disabled' }}>Kirim</button></form>
         <p class="small">{{ 'Kode diumumkan Manajemen Risiko saat sesi berlangsung.' if boleh_kode else 'Kode bisa dimasukkan mulai 15 menit sebelum sesi.' }}</p>
       {% else %}<p class="small">Kehadiran dicatat oleh Manajemen Risiko.</p>{% endif %}

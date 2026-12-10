@@ -634,3 +634,48 @@ def test_migrasi_tingkat_bod_dan_edit_pengguna(tmp_path):
     with restarted.app_context():
         peserta = db.session.get(Pengguna, "12345")
         assert (peserta.jabatan, peserta.tingkat_bod) == ("Staf Operasional", "BOD-3")
+
+
+def test_sasaran_program_filter_ekspor_dan_peringatan_sesi(app, c):
+    import csv
+
+    with app.app_context():
+        peserta = db.session.get(Pengguna, "12345")
+        peserta.jabatan, peserta.tingkat_bod = "Manager, Operasional", "BOD-3"
+        db.session.add(Pengguna(nik="67890", nama="Peserta BOD-4", jabatan=peserta.jabatan,
+                                tingkat_bod="BOD-4", aktif=True))
+        db.session.commit()
+
+    siapkan_admin(c)
+    r = c.post("/admin/program/p1", data={
+        "judul": "Kelas terarah", "aktif": "on", "pakai_sesi": "on", "sesi_jenis": "Zoom",
+        "sesi_link": "https://example.com/meeting", "kode_hadir": "RISIKO2026",
+        "target_jabatan": "Manager, Operasional", "target_bod": "BOD-3",
+    })
+    assert r.status_code == 302
+    assert 'checked>Manager, Operasional' in c.get("/admin/program/p1?tab=atur").get_data(as_text=True)
+    r = c.get("/admin/program/p1", query_string={"format": "csv", "bod": "BOD-3", "q": "12345"})
+    assert r.status_code == 200
+    rows = list(csv.DictReader(io.StringIO(r.get_data(as_text=True).lstrip("\ufeff")), delimiter=";"))
+    assert [(row["NIK"], row["Jabatan"], row["BOD"]) for row in rows] == [
+        ("12345", "Manager, Operasional", "BOD-3")
+    ]
+
+    peserta_client = app.test_client()
+    siapkan_peserta(peserta_client)
+    page = peserta_client.get("/learning/p1").get_data(as_text=True)
+    assert "Masuk ke Zoom terlebih dahulu, baru kirim kode." in page
+    assert 'href="https://example.com/meeting"' in page
+    page = peserta_client.post("/learning/p1/kode", data={"kode": "RISIKO2026"},
+                               follow_redirects=True).get_data(as_text=True)
+    assert "Kehadiran tercatat" in page
+    assert 'href="https://example.com/meeting"' not in page
+
+    with app.app_context():
+        db.session.get(Pengguna, "12345").tingkat_bod = "BOD-4"
+        db.session.commit()
+    assert "Kelas terarah" not in peserta_client.get("/learning").get_data(as_text=True)
+    assert peserta_client.get("/learning/p1").status_code == 404
+    assert peserta_client.get("/learning/p1/tes/pre").status_code == 404
+    assert peserta_client.post("/learning/p1/kode", data={"kode": "RISIKO2026"}).status_code == 404
+    assert c.get("/learning/p1").status_code == 200

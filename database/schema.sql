@@ -143,6 +143,8 @@ CREATE TABLE program (
 	sesi_lokasi VARCHAR(255),
 	kode_hadir VARCHAR(60),
 	dibuat VARCHAR(19),
+	target_jabatan VARCHAR(500),
+	target_bod VARCHAR(500),
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 

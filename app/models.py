@@ -1,6 +1,8 @@
 """Struktur database. Nama tabel dan kolom mengikuti sheet di versi Google Apps Script
 agar data lama bisa diimpor langsung (lihat perintah `flask impor-sheet`).
 Waktu disimpan sebagai teks 'YYYY-MM-DD HH:MM:SS' zona Asia/Jakarta, sama seperti versi Sheet."""
+import json
+
 from .extensions import db
 
 
@@ -68,6 +70,23 @@ class Program(db.Model):
     sesi_lokasi = db.Column(db.String(255), default="")
     kode_hadir = db.Column(db.String(60), default="")
     dibuat = db.Column(db.String(19), default="")
+
+    # Kosong berarti semua karyawan. Jika kedua filter diisi, karyawan harus cocok keduanya.
+    target_jabatan = db.Column(db.String(500), default="")
+    target_bod = db.Column(db.String(500), default="")
+
+    def target(self):
+        def daftar_sasaran(nilai):
+            if nilai and nilai.startswith("["):
+                try:
+                    data = json.loads(nilai)
+                    if isinstance(data, list) and all(isinstance(x, str) for x in data):
+                        return data
+                except ValueError:
+                    pass
+            return [x.strip() for x in (nilai or "").split(",") if x.strip()]
+
+        return {"jabatan": daftar_sasaran(self.target_jabatan), "bod": daftar_sasaran(self.target_bod)}
 
 
 class Soal(db.Model):

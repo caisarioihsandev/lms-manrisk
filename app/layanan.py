@@ -123,8 +123,19 @@ def status_program(p, pr):
     }
 
 
-def program_aktif():
-    return Program.query.filter_by(aktif=True).order_by(Program.urutan, Program.judul).all()
+def cocok_target(p, u):
+    target = p.target()
+    return ((not target["jabatan"] or (u.jabatan or "").strip() in target["jabatan"])
+            and (not target["bod"] or (u.tingkat_bod or "").strip() in target["bod"]))
+
+
+def program_terlihat(p, u):
+    return peran(u) != "peserta" or cocok_target(p, u)
+
+
+def program_aktif(u):
+    return [p for p in Program.query.filter_by(aktif=True).order_by(Program.urutan, Program.judul)
+            if program_terlihat(p, u)]
 
 
 def soal_tes(pid, jenis):
@@ -310,7 +321,11 @@ def hasil_program(p):
     out = []
     for u in Pengguna.query.filter_by(aktif=True).order_by(Pengguna.nama):
         pre, post = hasil.get((u.nik, "pre")), hasil.get((u.nik, "post"))
-        out.append({"nik": u.nik, "nama": u.nama, "unit": u.unit, "pre": pre.nilai if pre else None,
+        if not (cocok_target(p, u) or pre or post or u.nik in hadir):
+            continue
+        out.append({"nik": u.nik, "nama": u.nama, "unit": u.unit,
+                    "jabatan": (u.jabatan or "").strip(), "bod": (u.tingkat_bod or "").strip(),
+                    "pre": pre.nilai if pre else None,
                     "post": post.nilai if post else None, "hadir": hadir.get(u.nik)})
     return out
 

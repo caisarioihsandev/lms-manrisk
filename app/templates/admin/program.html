@@ -15,6 +15,11 @@
   <h3 style="margin-top:24px">Tahapan</h3>
   {% for k, l in [('pakai_pre', 'Pakai pre-test'), ('pakai_sesi', 'Pakai sesi Zoom / kegiatan'), ('pakai_post', 'Pakai post-test'), ('post_setelah_sesi', 'Post-test terbuka setelah kehadiran sesi tercatat'), ('post_dibuka', 'Post-test dibuka'), ('aktif', 'Program aktif (terlihat pengguna)')] %}
   <label class="chk"><input type="checkbox" name="{{ k }}" {{ 'checked' if p[k] }}>{{ l }}</label>{% endfor %}
+  <h3 style="margin-top:24px">Peserta program</h3>
+  <p class="small mut" style="margin:0 0 6px">Pilih jabatan dan/atau level BOD yang wajib mengikuti program ini. Kosongkan semua bila program untuk seluruh karyawan. Bila jabatan dan BOD sama-sama dipilih, karyawan harus cocok keduanya (mis. Manager di BOD-3).</p>
+  {% set tg = p.target() %}
+  {% for k, l in [('jabatan', 'Jabatan'), ('bod', 'Level BOD')] %}<p style="margin:12px 0 4px"><b>{{ l }}</b></p>
+  <div class="row" style="gap:4px 18px">{% for v in pilihan_target[k] %}<label class="chk" style="margin:0"><input type="checkbox" name="target_{{ k }}" value="{{ v }}" {{ 'checked' if v in tg[k] }}>{{ v }}</label>{% endfor %}</div>{% endfor %}
   <h3 style="margin-top:24px">Sesi</h3>
   <div class="two"><div><label for="sJenis">Jenis sesi</label><select id="sJenis" name="sesi_jenis">{% for j in ['Zoom', 'Microsoft Teams', 'Google Meet', 'Tatap muka', 'Webinar'] %}<option {{ 'selected' if p.sesi_jenis == j }}>{{ j }}</option>{% endfor %}</select></div>
     <div><label for="sMulai">Mulai</label><input id="sMulai" name="sesi_mulai" type="datetime-local" value="{{ p.sesi_mulai or '' }}"></div>
@@ -59,8 +64,16 @@
 </div>
 
 {% else %}
-<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>Nama</th><th>Unit</th><th class="num">Pre</th><th>Kehadiran</th><th class="num">Post</th><th class="num">Selisih</th><th>Aksi</th></tr></thead><tbody>
-{% for x in hasil %}<tr><td data-l="Nama"><b>{{ x.nama }}</b><br><span class="small mut">NIK {{ x.nik }}</span></td><td data-l="Unit">{{ x.unit }}</td><td class="num" data-l="Pre">{{ '–' if x.pre is none else x.pre }}</td>
+<form method="get" class="row between" style="margin-bottom:4px"><input type="hidden" name="tab" value="hasil">
+  <div class="row" style="flex:1 1 300px"><input name="q" placeholder="Cari nama, NIK, unit…" value="{{ q }}" aria-label="Cari peserta" style="max-width:220px">
+  {% for k, l in [('jabatan', 'Semua jabatan'), ('bod', 'Semua level BOD')] %}
+  <select name="{{ k }}" aria-label="Filter {{ 'jabatan' if k == 'jabatan' else 'level BOD' }}" style="max-width:205px" onchange="this.form.submit()"><option value="">{{ l }} ({{ total_peserta }})</option>
+    {% for j in pilihan[k] %}<option value="{{ j }}" {{ 'selected' if f[k] == j }}>{{ j }} ({{ hitung[k].get(j, 0) }})</option>{% endfor %}
+    {% if hitung[k].get('__kosong') %}<option value="__kosong" {{ 'selected' if f[k] == '__kosong' }}>Belum diisi ({{ hitung[k]['__kosong'] }})</option>{% endif %}</select>{% endfor %}
+  <button class="sec" type="submit">Terapkan</button>{% if f.jabatan or f.bod or q %}<a class="btn ghost" href="{{ url_for('admin.program', pid=p.id, tab='hasil') }}">Hapus filter</a>{% endif %}</div>
+  <div class="row" style="gap:10px"><span class="small mut">Menampilkan {{ hasil|length }} dari {{ total_peserta }} peserta</span>{% if hasil %}<a class="btn sec" href="{{ url_for('admin.program', pid=p.id, tab='hasil', q=q or None, jabatan=f.jabatan or None, bod=f.bod or None, format='csv') }}">Ekspor CSV</a>{% endif %}</div></form>
+<div class="card" style="padding:0"><div class="tbl" style="border:0"><table class="stack"><thead><tr><th>Nama</th><th>Unit</th><th>Jabatan</th><th>BOD</th><th class="num">Pre</th><th>Kehadiran</th><th class="num">Post</th><th class="num">Selisih</th><th>Aksi</th></tr></thead><tbody>
+{% for x in hasil %}<tr><td data-l="Nama"><b>{{ x.nama }}</b><br><span class="small mut">NIK {{ x.nik }}</span></td><td data-l="Unit">{{ x.unit }}</td><td data-l="Jabatan">{{ x.jabatan or '–' }}</td><td data-l="BOD">{% if x.bod %}<span class="tag">{{ x.bod }}</span>{% else %}<span class="mut">–</span>{% endif %}</td><td class="num" data-l="Pre">{{ '–' if x.pre is none else x.pre }}</td>
   <td data-l="Kehadiran">{% if x.hadir %}<span class="tag ok">Hadir · {{ 'manual' if x.hadir.cara == 'admin' else 'kode' }}</span>{% elif p.pakai_sesi %}<span class="tag mut">Belum</span>{% else %}–{% endif %}</td>
   <td class="num" data-l="Post">{% if x.post is none %}–{% else %}<b class="{{ 'ok' if x.post >= kkm else 'bad' }}">{{ x.post }}</b>{% endif %}</td>
   <td class="num" data-l="Selisih">{% if x.pre is not none and x.post is not none %}{{ '+' if x.post > x.pre }}{{ x.post - x.pre }}{% else %}–{% endif %}</td>
@@ -70,6 +83,6 @@
     {% if x.pre is not none %}{{ m.tombol_post(url_for('admin.reset_tes', pid=p.id, nik=x.nik, jenis='pre'), 'Reset pre', 'ghost', 'Reset nilai pre-test ' ~ x.nama ~ '? Pengguna bisa mengerjakan ulang.', 'color:var(--bad)') }}{% endif %}
     {% if x.post is not none %}{{ m.tombol_post(url_for('admin.reset_tes', pid=p.id, nik=x.nik, jenis='post'), 'Reset post', 'ghost', 'Reset nilai post-test ' ~ x.nama ~ '? Pengguna bisa mengerjakan ulang.', 'color:var(--bad)') }}{% endif %}
   </div></td></tr>
-{% else %}<tr><td colspan="7" class="mut">Belum ada pengguna.</td></tr>{% endfor %}</tbody></table></div></div>
+{% else %}<tr><td colspan="9" class="mut">{{ 'Tidak ada peserta yang cocok dengan filter.' if (f.jabatan or f.bod or q) else 'Belum ada pengguna.' }}</td></tr>{% endfor %}</tbody></table></div></div>
 {% endif %}
 {% endblock %}

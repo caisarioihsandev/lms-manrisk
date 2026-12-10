@@ -6,7 +6,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, r
 from ..extensions import db
 from ..keamanan import Gagal, is_staf, login_wajib
 from ..layanan import (catat_baca, jam_pengguna, kirim_kode, kirim_tes, kkm_program, kunci_program, mulai_tes, pembahasan,
-                       progres, program_aktif, ra_kirim, ra_mulai, ra_status, sesi_boleh_kode, status_program)
+                       progres, program_aktif, program_terlihat, ra_kirim, ra_mulai, ra_status, sesi_boleh_kode, status_program)
 from ..models import Buku, Jam, Program, Sertifikat
 from ..layanan import RA_SKALA
 from ..util import bulan_ini, cfg_publik, info_video, kini, parse_waktu, sekarang
@@ -29,7 +29,7 @@ def beranda():
     bi = bulan_ini()
     thn = bi[:4]
     tahun = sum(v["total"] for k, v in jam["per_bulan"].items() if k.startswith(thn))
-    ps = program_aktif()
+    ps = program_aktif(g.user)
     pr = progres(u.nik)
     st = {p.id: status_program(p, pr.get(p.id, {})) for p in ps}
     now = kini().timestamp()
@@ -106,7 +106,7 @@ def api_baca():
 @bp.route("/learning")
 @login_wajib
 def learning():
-    ps = program_aktif()
+    ps = program_aktif(g.user)
     pr = progres(g.user.nik)
     st = {p.id: status_program(p, pr.get(p.id, {})) for p in ps}
     posts = [s["pr"]["post"].nilai for s in st.values() if "post" in s["pr"]]
@@ -119,7 +119,7 @@ def learning():
 
 def _program(pid):
     p = db.session.get(Program, pid)
-    if not p or (not p.aktif and not is_staf(g.user)):
+    if not p or not program_terlihat(p, g.user) or (not p.aktif and not is_staf(g.user)):
         abort(404)
     return p
 
@@ -129,7 +129,7 @@ def _program(pid):
 def program(pid):
     p = _program(pid)
     s = status_program(p, progres(g.user.nik).get(p.id, {}))
-    ps = program_aktif()
+    ps = program_aktif(g.user)
     idx = next((i for i, x in enumerate(ps) if x.id == p.id), 0)
     rv = pembahasan(g.user, p) if request.args.get("pembahasan") and "post" in s["pr"] else None
     if "post" in s["pr"]:
@@ -215,7 +215,7 @@ def risk_awareness():
 def sertifikat_saya():
     SRT.lengkapi(g.user)
     rows = Sertifikat.query.filter_by(nik=g.user.nik).order_by(Sertifikat.dibuat.desc()).all()
-    n_post = sum(1 for p in program_aktif() if p.pakai_post)
+    n_post = sum(1 for p in program_aktif(g.user) if p.pakai_post)
     return render_template("belajar/sertifikat.html", aktif=[s for s in rows if not s.batal],
                            batal=[s for s in rows if s.batal], n_post=n_post)
 

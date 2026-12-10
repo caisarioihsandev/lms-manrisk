@@ -164,3 +164,20 @@ menghapus akun yang sedang digunakannya sendiri.
 Penghapusan akun juga menghapus hasil tes, kehadiran, jam belajar, dan
 jawaban Risk Awareness. Sertifikat yang sudah terbit dibatalkan, dan
 log audit penghapusan tetap tersedia.
+
+## Sasaran peserta Learning Risiko
+
+Di **Kelola Program → Pengaturan**, pilih jabatan dan tingkat BOD peserta.
+Daftar jabatan berasal dari data pengguna. Jika kedua kriteria dipilih, peserta
+harus cocok dengan keduanya. Kosongkan pilihan untuk membuka program bagi semua
+peserta. Program lama tetap terbuka bagi semua peserta sampai sasarannya diatur.
+
+Di **Peserta & nilai**, cari peserta atau filter menurut jabatan dan BOD.
+**Ekspor CSV** mengunduh hasil sesuai filter beserta nilai dan kehadiran.
+Pengguna aktif yang sudah memiliki nilai atau kehadiran tetap tercantum pada
+tab ini setelah sasaran diubah. Pada sesi dengan tautan rapat dan kode
+kehadiran, peserta diingatkan untuk bergabung sebelum mengirim kode.
+
+Saat memperbarui instalasi, gunakan konfigurasi database dan folder unggahan
+yang sedang dipakai. Saat aplikasi mulai, dua kolom sasaran ditambahkan ke
+tabel program yang ada. File `database/schema.sql` disediakan untuk database baru.
